@@ -112,6 +112,10 @@ export default function AuthScreen({ mode }: { mode: Mode }) {
         router.push(`/verify-email?email=${encodeURIComponent(email)}&from=${encodeURIComponent(destination)}`);
         return;
       }
+      if (d.requiresTwoStep) {
+        router.push(`/two-step/challenge?from=${encodeURIComponent(destination)}`);
+        return;
+      }
       router.push(destination);
       router.refresh();
     } catch (err) {

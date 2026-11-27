@@ -26,6 +26,7 @@ function TwoStepContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const from = getSafeDestination(searchParams.get("from"));
+  const backupUsed = searchParams.get("notice") === "backup_used";
 
   const [step, setStep] = useState<"setup" | "backup-codes">("setup");
   const [loading, setLoading] = useState(true);
@@ -218,6 +219,14 @@ function TwoStepContent() {
           <h1 id="setup-heading" className="text-2xl font-bold tracking-tight text-ink sm:text-[1.65rem]">
             Set up two-step login
           </h1>
+          {backupUsed && (
+            <p
+              role="status"
+              className="mt-3 rounded-xl border border-accent/40 bg-pass-bg px-3.5 py-2.5 text-xs leading-relaxed text-ink"
+            >
+              You used a backup code, so your authenticator was removed. Set up two-step login again to keep your account safe.
+            </p>
+          )}
           <p className="mt-2 text-sm leading-relaxed text-muted">
             Every Edge account needs it. It protects your account and any broker you connect later.
           </p>
