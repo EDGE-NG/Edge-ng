@@ -641,9 +641,9 @@ export default function SettingsView() {
               <>
                 <section className="card p-6 sm:p-8">
                   <div>
-                    <h3 className="text-base font-semibold text-ink">Sign in and two-step login</h3>
+                    <h3 className="text-base font-semibold text-ink">Sign in</h3>
                     <p className="mt-0.5 text-xs text-muted">
-                      Two-step login is required for every Edge account. It cannot be turned off.
+                      Manage your password and sign in credentials.
                     </p>
                   </div>
 
@@ -661,35 +661,16 @@ export default function SettingsView() {
                       </Link>
                     </div>
 
-                    <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-                      <div>
-                        <div className="text-sm font-medium text-ink">Authenticator app</div>
-                        <p className="text-xs text-muted">Use a 6-digit code from your authenticator app.</p>
-                      </div>
-                      <div className="flex items-center gap-2.5">
-                        <span className="rounded-full border border-pass/30 bg-pass-bg px-2.5 py-0.5 text-[11px] font-medium text-pass">
-                          On
-                        </span>
-                        <Link
-                          href="/two-step"
-                          className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl border border-line bg-surface px-3.5 text-xs font-medium text-ink transition hover:bg-panel"
-                        >
-                          Change authenticator
-                        </Link>
-                      </div>
-                    </div>
-
                     <div className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
                       <div>
-                        <div className="text-sm font-medium text-ink">Backup codes</div>
-                        <p className="text-xs text-muted">Single-use codes if you lose your phone.</p>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-medium text-ink">Two-step login</span>
+                          <span className="rounded-full border border-line bg-surface px-2 py-0.5 text-[11px] font-medium text-muted">
+                            Coming soon
+                          </span>
+                        </div>
+                        <p className="text-xs text-muted">Extra protection with an authenticator app and backup codes.</p>
                       </div>
-                      <Link
-                        href="/two-step"
-                        className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl border border-line bg-surface px-3.5 text-xs font-medium text-ink transition hover:bg-panel"
-                      >
-                        View codes
-                      </Link>
                     </div>
                   </div>
                 </section>
