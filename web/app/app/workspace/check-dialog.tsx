@@ -7,7 +7,7 @@
  *  2. Edge runs the gate. All checks run at once on the server; fresh ones
  *     from the warm-up are reused, so it usually answers in about a second;
  *  3. each rule ticks or crosses in checklist order, then the result:
- *     Passes your checklist (Place this trade), or Fails / Needs more
+ *     Passes your checklist (I placed this trade), or Fails / Needs more
  *     evidence (Accept, or Override while the weekly allowance lasts).
  * Code decides; the popup only shows the decision (PR-GT-7).
  */
@@ -261,6 +261,11 @@ export default function CheckDialog({
           <Outcome
             decision={decision}
             platform={platform}
+            side={side}
+            draft={draft}
+            instLabel={instLabel}
+            decimals={decimals}
+            watched={draft.stop != null || draft.target != null}
             currentTf={tf}
             onShowTf={(t) => {
               onClose();
@@ -285,15 +290,50 @@ interface Execution {
   platform: string;
   orderId: string | null;
   summary?: string | null;
+  /** Demo: Edge acted as if it placed the order; nothing reached the platform. */
+  simulated?: boolean;
 }
 
 /**
- * After "Place this trade". When the platform confirms the order, the trader
- * sees it named: "Your trade has been placed on your MT5 / Binance / ...".
- * Until accounts can be connected no order is sent, so Edge says what really
- * happened (the trade is recorded) instead of claiming a placed order.
+ * Until accounts can be connected, Edge sends nothing (decision, Daniel,
+ * 2026-11-26). The demo repeats the order from the ticket so the trader can
+ * place it on their platform themselves: no order number and no fill price,
+ * since no real order exists (review, Sheyi, 2026-11-27).
  */
-function Placed({ approved, platform, execution }: { approved: boolean; platform: string; execution: Execution | null }) {
+function simulateOrder(platform: string, side: "buy" | "sell", draft: TicketDraft, instLabel: string, decimals: number): Execution {
+  const kind =
+    draft.orderType === "market" ? "" : draft.orderType === "limit" ? " limit" : draft.orderType === "stop_limit" ? " stop limit" : " stop";
+  const size = draft.size != null ? `${draft.size} ${draft.sizeUnit === "lots" ? "lots " : ""}` : "";
+  const unit = draft.sizeUnit && draft.sizeUnit !== "lots" ? ` ${draft.sizeUnit}` : "";
+  const at = draft.entry != null ? draft.entry.toFixed(decimals) : "market";
+  const what = `${side === "buy" ? "Buy" : "Sell"}${kind} ${size}${instLabel}${unit}`;
+  return {
+    status: "placed",
+    platform: platform || "platform",
+    orderId: null,
+    summary: draft.orderType === "market" ? `${what} at market` : `${what} at ${at}`,
+    simulated: true,
+  };
+}
+
+/**
+ * After "I placed this trade". When the platform confirms the order, the
+ * trader sees it named: "Your trade has been placed on your MT5 / Binance / ...".
+ * Until accounts can be connected no order is sent, so the main sentence says
+ * so: "Demo: nothing was sent to your {platform}. Place the order there yourself."
+ */
+function Placed({
+  approved,
+  platform,
+  execution,
+  watched,
+}: {
+  approved: boolean;
+  platform: string;
+  execution: Execution | null;
+  /** The ticket had a stop loss or take profit for Edge to watch (Task D5). */
+  watched: boolean;
+}) {
   const placedOnPlatform = execution?.status === "placed";
   const box = approved ? "border-accent/45 bg-pass-bg" : "border-maybe/45 bg-warn-bg";
   const tone = approved ? "text-accent" : "text-maybe";
@@ -306,7 +346,15 @@ function Placed({ approved, platform, execution }: { approved: boolean; platform
         </span>
         {approved ? "Your checklist has all passed" : "Override recorded"}
       </p>
-      {placedOnPlatform ? (
+      {execution?.simulated ? (
+        <>
+          <p className="text-[13px] leading-relaxed text-ink/85">
+            <b className="font-semibold">Demo:</b> nothing was sent to your {platform}. Place the order there yourself.
+            {approved ? "" : " It's in your journal as an override."}
+          </p>
+          {execution.summary && <p className="text-xs text-muted tabular-nums">{execution.summary}</p>}
+        </>
+      ) : placedOnPlatform ? (
         <>
           <p className="text-[13px] leading-relaxed text-ink/85">
             Your trade has been placed on your {platform}.{approved ? "" : " It's in your journal as an override."}
@@ -322,6 +370,11 @@ function Placed({ approved, platform, execution }: { approved: boolean; platform
           account is connected.
         </p>
       )}
+      {watched && (
+        <p className="text-xs leading-relaxed text-ink/70">
+          Edge will watch your stop loss and take profit, and ask you to confirm the outcome when the price reaches one.
+        </p>
+      )}
     </div>
   );
 }
@@ -329,11 +382,21 @@ function Placed({ approved, platform, execution }: { approved: boolean; platform
 function Outcome({
   decision,
   platform,
+  side,
+  draft,
+  instLabel,
+  decimals,
+  watched,
   currentTf,
   onShowTf,
 }: {
   decision: Decision;
   platform: string;
+  side: "buy" | "sell";
+  draft: TicketDraft;
+  instLabel: string;
+  decimals: number;
+  watched: boolean;
   currentTf: Timeframe;
   onShowTf: (t: Timeframe) => void;
 }) {
@@ -365,6 +428,8 @@ function Outcome({
       const d = await res.json().catch(() => ({}));
       if (d.overrides) setAllowance(d.overrides);
       if (d.execution) setExecution(d.execution as Execution);
+      // No connected account yet: nothing is sent, so show the demo message.
+      else if (res.ok && action === "placed") setExecution(simulateOrder(platform, side, draft, instLabel, decimals));
       if (!res.ok) {
         setMsg(d.error || "Couldn't save that.");
         if (d.code === "expired" || d.code === "price_moved") setResolution("expired");
@@ -443,7 +508,7 @@ function Outcome({
 
       <div className="mt-4">
         {resolution === "placed" ? (
-          <Placed approved={decision.result === "approved"} platform={execution?.platform || platform} execution={execution} />
+          <Placed approved={decision.result === "approved"} platform={execution?.platform || platform} execution={execution} watched={watched} />
         ) : resolution === "accepted_denial" ? (
           <p className="text-sm text-ink/80">Not taken. That decision is recorded in your journal.</p>
         ) : resolution === "cancelled" ? (
@@ -451,14 +516,14 @@ function Outcome({
         ) : resolution === "expired" || expired ? null : decision.result === "approved" ? (
           <div className="space-y-2">
             <div className="flex flex-wrap gap-2">
-              <button className={main} disabled={busy} onClick={() => act("placed")}>Place this trade</button>
+              <button className={main} disabled={busy} onClick={() => act("placed")}>I placed this trade</button>
               <button className={btn} disabled={busy} onClick={() => act("cancel")}>Don&apos;t trade</button>
             </div>
           </div>
         ) : resolution === "overridden" ? (
           <div className="space-y-2">
             <p className="text-sm text-maybe">Override recorded. You can still place this trade.</p>
-            <button className={main} disabled={busy} onClick={() => act("placed")}>Place this trade</button>
+            <button className={main} disabled={busy} onClick={() => act("placed")}>I placed this trade</button>
             {allowance && <p className="text-xs text-muted">{allowance.left} of {allowance.limit} overrides left this week.</p>}
           </div>
         ) : overriding && !noOverridesLeft ? (
