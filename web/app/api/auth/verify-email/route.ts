@@ -58,10 +58,7 @@ export async function POST(req: Request) {
     if (error || !data.user) {
       return NextResponse.json(
         {
-          error:
-            error?.message && !error.message.toLowerCase().includes("database")
-              ? error.message
-              : "That code is invalid or has expired. Check your email or request a new one.",
+          error: "That code is invalid or has expired. Check your email or request a new one.",
         },
         { status: 400 }
       );

@@ -16,12 +16,41 @@ function maskEmail(email: string): string {
   return `${first}***@${domain}`;
 }
 
+/**
+ * Ensure destination path is a safe relative path to prevent open redirects.
+ * Only allows same-site paths starting with "/" and not "//" or "/\".
+ */
+function getSafeDestination(raw: string | null): string {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) {
+    return "/checklist";
+  }
+  return raw;
+}
+
 function VerifyEmailContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const rawEmail = searchParams.get("email") || "";
-  const email = rawEmail.trim().toLowerCase();
-  const from = searchParams.get("from") || "/checklist";
+  const [email, setEmail] = useState(() => rawEmail.trim().toLowerCase());
+  const rawFrom = searchParams.get("from");
+  const destination = getSafeDestination(rawFrom);
+
+  useEffect(() => {
+    if (rawEmail) {
+      try {
+        sessionStorage.setItem("edge_verify_email", rawEmail);
+      } catch {
+        /* ignore */
+      }
+    } else {
+      try {
+        const saved = sessionStorage.getItem("edge_verify_email");
+        if (saved) setEmail(saved.trim().toLowerCase());
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [rawEmail]);
 
   const [digits, setDigits] = useState<string[]>(["", "", "", "", "", ""]);
   const [busy, setBusy] = useState(false);
@@ -76,7 +105,7 @@ function VerifyEmailContent() {
       }
 
       // Successful verification: redirect to destination
-      router.push(from);
+      router.push(destination);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Verification failed. Try again.");
