@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import AppFrame from "../../_components/app-frame";
-import { IconBook, IconCheck, IconRetry, IconX } from "../../_components/icons";
+import { IconBook, IconCheck, IconChevronRight, IconRetry, IconX } from "../../_components/icons";
 import { toast } from "../../_components/toaster";
 import MonthReview from "./month-review";
 import { OutcomeBadge, TradeOutcome } from "../../_components/trade-outcome";
@@ -80,6 +80,11 @@ export default function JournalView() {
   const [filter, setFilter] = useState<"all" | "followed" | "broke" | "needs_outcome">("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [notesState, setNotesState] = useState<Record<string, { notes: string; lessons: string; saving: boolean; saved: boolean }>>({});
+  const [searchQuery, setSearchQuery] = useState("");
+  const [dateRange, setDateRange] = useState<"today" | "this_week" | "last_7_days" | "this_month" | "last_3_months" | "custom">("this_week");
+  const [customFrom, setCustomFrom] = useState<string>("");
+  const [customTo, setCustomTo] = useState<string>("");
+  const [dateDropdownOpen, setDateDropdownOpen] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -161,12 +166,73 @@ export default function JournalView() {
 
   const broke = (e: JournalEntry) => Boolean(e.override) || e.resolution === "overridden";
 
+  const inDateRange = (e: JournalEntry): boolean => {
+    const decided = new Date(e.decidedAt);
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+    switch (dateRange) {
+      case "today":
+        return decided.toDateString() === now.toDateString();
+      case "this_week": {
+        const weekStart = new Date(now);
+        weekStart.setDate(now.getDate() - now.getDay());
+        return decided >= weekStart && decided <= now;
+      }
+      case "last_7_days": {
+        const sevenDaysAgo = new Date(now);
+        sevenDaysAgo.setDate(now.getDate() - 7);
+        return decided >= sevenDaysAgo && decided <= now;
+      }
+      case "this_month": {
+        const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+        return decided >= monthStart && decided <= now;
+      }
+      case "last_3_months": {
+        const threeMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 3, 1);
+        return decided >= threeMonthsAgo && decided <= now;
+      }
+      case "custom": {
+        if (!customFrom || !customTo) return true;
+        const from = new Date(customFrom);
+        const to = new Date(customTo);
+        to.setHours(23, 59, 59, 999);
+        return decided >= from && decided <= to;
+      }
+      default:
+        return true;
+    }
+  };
+
+  const matchesSearch = (e: JournalEntry): boolean => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      e.instrument.toLowerCase().includes(q) ||
+      e.side.toLowerCase().includes(q) ||
+      e.result.toLowerCase().includes(q) ||
+      (e.trade?.state ?? "").toLowerCase().includes(q)
+    );
+  };
+
   const filtered = entries.filter((e) => {
+    if (!matchesSearch(e)) return false;
+    if (!inDateRange(e)) return false;
     if (filter === "followed") return !broke(e);
     if (filter === "broke") return broke(e);
     if (filter === "needs_outcome") return e.resolution === "placed" && e.trade?.state !== "closed";
     return true;
   });
+
+  const activeFilters = searchQuery.trim() || dateRange !== "this_week" || customFrom || customTo;
+
+  const dateRangeLabels: Record<string, string> = {
+    today: "Today",
+    this_week: "This week",
+    last_7_days: "Last 7 days",
+    this_month: "This month",
+    last_3_months: "Last 3 months",
+    custom: "Custom range",
+  };
 
   return (
     <AppFrame active="journal" title="Journal">
@@ -231,6 +297,94 @@ export default function JournalView() {
               </button>
             ))}
           </div>
+
+          {/* Search + Date range */}
+          <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+            <div className="relative flex-1 sm:w-64">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search trades"
+                className="w-full pl-3 pr-3 py-1.5 rounded-lg border border-line bg-surface/50 text-xs text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
+              />
+            </div>
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setDateDropdownOpen(!dateDropdownOpen)}
+                className={`flex items-center gap-2 rounded-lg border border-line bg-surface/50 px-3 py-1.5 text-xs font-medium text-ink transition hover:border-accent ${dateDropdownOpen ? "border-accent" : ""}`}
+              >
+                {dateRangeLabels[dateRange]}
+                <IconChevronRight className="h-4 w-4 text-muted ml-auto" />
+              </button>
+              {dateDropdownOpen && (
+                <div className="absolute right-0 mt-2 w-56 rounded-lg border border-line bg-panel shadow-lg z-10">
+                  <button
+                    type="button"
+                    onClick={() => setDateRange("today")}
+                    className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "today" ? "bg-accent/10 text-accent" : "text-muted"}`}
+                  >
+                    Today
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDateRange("this_week")}
+                    className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "this_week" ? "bg-accent/10 text-accent" : "text-muted"}`}
+                  >
+                    This week
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDateRange("last_7_days")}
+                    className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "last_7_days" ? "bg-accent/10 text-accent" : "text-muted"}`}
+                  >
+                    Last 7 days
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDateRange("this_month")}
+                    className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "this_month" ? "bg-accent/10 text-accent" : "text-muted"}`}
+                  >
+                    This month
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDateRange("last_3_months")}
+                    className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "last_3_months" ? "bg-accent/10 text-accent" : "text-muted"}`}
+                  >
+                    Last 3 months
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDateRange("custom")}
+                    className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "custom" ? "bg-accent/10 text-accent" : "text-muted"}`}
+                  >
+                    Custom range
+                  </button>
+                  {dateRange === "custom" && (
+                    <div className="p-3 space-y-3 border-t border-line">
+                      <div className="flex gap-3">
+                        <input
+                          type="date"
+                          value={customFrom}
+                          onChange={(e) => setCustomFrom(e.target.value)}
+                          className="flex-1 pl-3 py-1.5 rounded-lg border border-line bg-surface/50 text-xs text-ink focus:border-accent focus:outline-none"
+                        />
+                        <input
+                          type="date"
+                          value={customTo}
+                          onChange={(e) => setCustomTo(e.target.value)}
+                          className="flex-1 pl-3 py-1.5 rounded-lg border border-line bg-surface/50 text-xs text-ink focus:border-accent focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
 
         <MonthReview />
@@ -248,18 +402,37 @@ export default function JournalView() {
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-track text-muted">
               <IconBook className="h-6 w-6" />
             </div>
-            <h3 className="mt-4 text-base font-medium text-ink">
-              {filter === "all" ? "No journal entries yet" : `No ${filter} entries found`}
-            </h3>
+            <h3 className="mt-4 text-base font-medium text-ink">No trades match</h3>
             <p className="mt-1 max-w-md text-sm text-muted">
-              When you evaluate trade setups in the workspace, Edge logs each decision, snapshot, and override reason
-              here so you can review your discipline over time.
+              {searchQuery.trim() && dateRange !== "this_week"
+                ? `Nothing for “${searchQuery}” under ${filter === "broke" ? "Broke a rule" : filter === "followed" ? "Followed plan" : filter === "needs_outcome" ? "Needs outcome" : "All"} this week.`
+                : searchQuery.trim()
+                ? `Nothing for “${searchQuery}” under ${dateRangeLabels[dateRange]}.`
+                : `Nothing for “${dateRangeLabels[dateRange]}”.`}
             </p>
-            <div className="mt-6">
-              <Link href="/app/workspace" className="btn btn-main btn-sm">
-                Open Trade Workspace
-              </Link>
-            </div>
+            {activeFilters && (
+              <div className="mt-6">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setDateRange("this_week");
+                    setCustomFrom("");
+                    setCustomTo("");
+                  }}
+                  className="btn btn-sm text-xs"
+                >
+                  Clear filters
+                </button>
+              </div>
+            )}
+            {!activeFilters && (
+              <div className="mt-6">
+                <Link href="/app/workspace" className="btn btn-main btn-sm">
+                  Open Trade Workspace
+                </Link>
+              </div>
+            )}
           </div>
         )}
 
