@@ -4,7 +4,8 @@ import { authClient } from "@/lib/supabase";
 
 /**
  * POST /api/auth/verify-email-change
- * Confirms the 6-digit code sent to the new email address (Task M7, Figma 81).
+ * Confirms both the code sent to the new email and the code sent to the current email
+ * to satisfy Supabase's double_confirm_changes policy (Task M7, Figma 81).
  */
 export async function POST(req: Request) {
   const user = await getUser();
@@ -21,28 +22,62 @@ export async function POST(req: Request) {
 
   const body = (await req.json().catch(() => ({}))) as {
     newEmail?: string;
-    code?: string;
+    oldCode?: string;
+    newCode?: string;
   };
   const newEmail = String(body.newEmail ?? "").trim().toLowerCase();
-  const code = String(body.code ?? "").trim();
+  const oldCode = String(body.oldCode ?? "").trim();
+  const newCode = String(body.newCode ?? "").trim();
 
   if (!newEmail || !newEmail.includes("@")) {
     return NextResponse.json({ error: "New email address is required." }, { status: 400 });
   }
-  if (!/^\d{6}$/.test(code)) {
-    return NextResponse.json({ error: "Please enter the 6-digit code." }, { status: 400 });
+  if (!/^\d{6}$/.test(oldCode)) {
+    return NextResponse.json(
+      { error: "Please enter the 6-digit code sent to your current email address." },
+      { status: 400 }
+    );
+  }
+  if (!/^\d{6}$/.test(newCode)) {
+    return NextResponse.json(
+      { error: "Please enter the 6-digit code sent to your new email address." },
+      { status: 400 }
+    );
   }
 
   const supabase = await authClient();
-  const { data, error } = await supabase.auth.verifyOtp({
+
+  // 1. Verify code sent to the new email
+  const { error: newErr } = await supabase.auth.verifyOtp({
     email: newEmail,
-    token: code,
+    token: newCode,
     type: "email_change",
   });
-
-  if (error) {
+  if (newErr) {
     return NextResponse.json(
-      { error: "That code is invalid or has expired. Check your new inbox or request a new code." },
+      { error: "The code sent to your new email is incorrect or has expired." },
+      { status: 400 }
+    );
+  }
+
+  // 2. Verify code sent to the current (old) email
+  const { error: oldErr } = await supabase.auth.verifyOtp({
+    email: user.email,
+    token: oldCode,
+    type: "email_change",
+  });
+  if (oldErr) {
+    return NextResponse.json(
+      { error: "The code sent to your current email is incorrect or has expired." },
+      { status: 400 }
+    );
+  }
+
+  // 3. Confirm that Supabase has applied the change
+  const { data: updatedData } = await supabase.auth.getUser();
+  if (updatedData.user?.email?.toLowerCase() !== newEmail) {
+    return NextResponse.json(
+      { error: "Email change incomplete. Both addresses must be confirmed." },
       { status: 400 }
     );
   }
@@ -51,6 +86,6 @@ export async function POST(req: Request) {
 
   return NextResponse.json({
     ok: true,
-    email: data.user?.email ?? newEmail,
+    email: newEmail,
   });
 }

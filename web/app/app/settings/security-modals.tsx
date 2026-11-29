@@ -401,13 +401,17 @@ export function ChangePasswordModal({
 
 /**
  * Figma 81: "Change your email" modal.
- * Step 1: New email + current password -> sends 6-digit code to new address.
- * Step 2: Enter 6-digit code -> confirms email change.
+ * Step 1: Enter new email + current password -> sends verification codes to both addresses.
+ * Step 2: Enter 6-digit code for current email AND 6-digit code for new email (double_confirm_changes).
  */
 export function ChangeEmailModal({
+  currentEmail = "",
+  isGoogle = false,
   onClose,
   onChanged,
 }: {
+  currentEmail?: string;
+  isGoogle?: boolean;
   onClose: () => void;
   onChanged: (updatedEmail: string) => void;
 }) {
@@ -415,8 +419,11 @@ export function ChangeEmailModal({
   const [newEmail, setNewEmail] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
-  const [code, setCode] = useState("");
+  const [oldCode, setOldCode] = useState("");
+  const [newCode, setNewCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendNotice, setResendNotice] = useState("");
   const [error, setError] = useState("");
 
   async function handleSendCode(e: React.FormEvent) {
@@ -425,6 +432,7 @@ export function ChangeEmailModal({
 
     setBusy(true);
     setError("");
+    setResendNotice("");
     try {
       const res = await fetch("/api/auth/change-email", {
         method: "POST",
@@ -448,18 +456,16 @@ export function ChangeEmailModal({
     }
   }
 
-  async function handleVerifyCode(e: React.FormEvent) {
-    e.preventDefault();
-    const cleanCode = code.replace(/\D/g, "").slice(0, 6);
-    if (cleanCode.length !== 6 || busy) return;
-
-    setBusy(true);
+  async function handleResendCodes() {
+    if (resending || !newEmail || !currentPassword) return;
+    setResending(true);
     setError("");
+    setResendNotice("");
     try {
-      const res = await fetch("/api/auth/verify-email-change", {
+      const res = await fetch("/api/auth/change-email", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ newEmail, code: cleanCode }),
+        body: JSON.stringify({ newEmail, currentPassword }),
       });
       if (res.status === 401) {
         handleSessionExpired();
@@ -467,7 +473,48 @@ export function ChangeEmailModal({
       }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.error || "Invalid verification code.");
+        throw new Error(data.error || "Could not resend codes.");
+      }
+      setResendNotice("A new code was sent to both email inboxes.");
+      setOldCode("");
+      setNewCode("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not resend codes.");
+    } finally {
+      setResending(false);
+    }
+  }
+
+  async function handleVerifyCode(e: React.FormEvent) {
+    e.preventDefault();
+    const cleanOld = oldCode.replace(/\D/g, "").slice(0, 6);
+    const cleanNew = newCode.replace(/\D/g, "").slice(0, 6);
+    if (cleanOld.length !== 6) {
+      setError("Please enter the 6-digit code sent to your current email.");
+      return;
+    }
+    if (cleanNew.length !== 6) {
+      setError("Please enter the 6-digit code sent to your new email.");
+      return;
+    }
+    if (busy) return;
+
+    setBusy(true);
+    setError("");
+    setResendNotice("");
+    try {
+      const res = await fetch("/api/auth/verify-email-change", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ newEmail, oldCode: cleanOld, newCode: cleanNew }),
+      });
+      if (res.status === 401) {
+        handleSessionExpired();
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Invalid verification codes.");
       }
       onChanged(data.email || newEmail);
     } catch (err) {
@@ -487,12 +534,12 @@ export function ChangeEmailModal({
         <div className="flex items-start justify-between gap-3">
           <div>
             <h4 id="change-email-title" className="text-base font-semibold text-ink">
-              {step === "request" ? "Change your email" : "Confirm your new email"}
+              {step === "request" ? "Change your email" : "Confirm email change"}
             </h4>
             <p className="mt-1 text-xs text-muted">
               {step === "request"
-                ? "We will send a code to the new address to confirm it."
-                : `We sent a 6 digit code to ${newEmail}. Enter it below to finish.`}
+                ? "We will send confirmation codes to both your current and new addresses."
+                : "Both addresses must confirm with their respective 6-digit code."}
             </p>
           </div>
           <button
@@ -506,108 +553,157 @@ export function ChangeEmailModal({
         </div>
 
         {step === "request" ? (
-          <form onSubmit={handleSendCode} className="mt-5 space-y-4">
-            <div>
-              <label htmlFor="ce-new-email" className="block text-xs font-medium text-ink">
-                New email
-              </label>
-              <input
-                id="ce-new-email"
-                type="email"
-                required
-                autoFocus
-                value={newEmail}
-                onChange={(e) => {
-                  setNewEmail(e.target.value);
-                  setError("");
-                }}
-                placeholder="new@example.com"
-                className="mt-1.5 h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-sm text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="ce-password" className="block text-xs font-medium text-ink">
-                Current password
-              </label>
-              <div className="relative mt-1.5">
-                <input
-                  id="ce-password"
-                  type={showPw ? "text" : "password"}
-                  autoComplete="current-password"
-                  required
-                  value={currentPassword}
-                  onChange={(e) => {
-                    setCurrentPassword(e.target.value);
-                    setError("");
-                  }}
-                  placeholder="Your current password"
-                  className="h-11 w-full rounded-xl border border-line bg-surface px-3.5 pr-16 text-sm text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
-                />
+          isGoogle ? (
+            <div className="mt-5 space-y-4">
+              <div className="rounded-xl border border-line bg-panel p-4 text-xs leading-relaxed text-muted">
+                You sign in with Google, so you don&apos;t have a password on Edge.
+                To change your email address, you must first set a password via the{" "}
+                <Link href="/forgot-password" className="font-medium text-accent underline underline-offset-2">
+                  password reset
+                </Link>{" "}
+                link sent to your email.
+              </div>
+              <div className="flex justify-end pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowPw((v) => !v)}
-                  className="absolute inset-y-0 right-2 my-auto h-7 cursor-pointer rounded-full px-2.5 text-xs font-medium text-[#0f824e] hover:underline dark:text-accent"
-                  aria-label={showPw ? "Hide password" : "Show password"}
+                  onClick={onClose}
+                  className="h-9 cursor-pointer rounded-xl border border-line bg-surface px-4 text-xs font-medium text-ink transition hover:bg-panel"
                 >
-                  {showPw ? "Hide" : "Show"}
+                  Close
                 </button>
               </div>
             </div>
+          ) : (
+            <form onSubmit={handleSendCode} className="mt-5 space-y-4">
+              <div>
+                <label htmlFor="ce-new-email" className="block text-xs font-medium text-ink">
+                  New email
+                </label>
+                <input
+                  id="ce-new-email"
+                  type="email"
+                  required
+                  autoFocus
+                  value={newEmail}
+                  onChange={(e) => {
+                    setNewEmail(e.target.value);
+                    setError("");
+                  }}
+                  placeholder="new@example.com"
+                  className="mt-1.5 h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-sm text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                />
+              </div>
 
-            {/* Info banner (Figma 81) */}
-            <div className="flex items-center gap-2.5 rounded-xl border border-pass/30 bg-pass-bg px-3.5 py-2.5 text-xs text-pass">
-              <IconCheckCircle className="h-4 w-4 shrink-0" />
-              <span>Your email only changes after you enter the code.</span>
-            </div>
+              <div>
+                <label htmlFor="ce-password" className="block text-xs font-medium text-ink">
+                  Current password
+                </label>
+                <div className="relative mt-1.5">
+                  <input
+                    id="ce-password"
+                    type={showPw ? "text" : "password"}
+                    autoComplete="current-password"
+                    required
+                    value={currentPassword}
+                    onChange={(e) => {
+                      setCurrentPassword(e.target.value);
+                      setError("");
+                    }}
+                    placeholder="Your current password"
+                    className="h-11 w-full rounded-xl border border-line bg-surface px-3.5 pr-16 text-sm text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPw((v) => !v)}
+                    className="absolute inset-y-0 right-2 my-auto h-7 cursor-pointer rounded-full px-2.5 text-xs font-medium text-[#0f824e] hover:underline dark:text-accent"
+                    aria-label={showPw ? "Hide password" : "Show password"}
+                  >
+                    {showPw ? "Hide" : "Show"}
+                  </button>
+                </div>
+              </div>
 
-            {error && (
-              <p role="alert" className="rounded-xl border border-fail/40 bg-err-bg px-3 py-2 text-xs text-fail">
-                {error}
-              </p>
-            )}
+              {/* Info banner (Figma 81) */}
+              <div className="flex items-center gap-2.5 rounded-xl border border-pass/30 bg-pass-bg px-3.5 py-2.5 text-xs text-pass">
+                <IconCheckCircle className="h-4 w-4 shrink-0" />
+                <span>Codes will be sent to both inboxes to confirm the change.</span>
+              </div>
 
-            <div className="flex justify-end gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={busy}
-                className="h-9 cursor-pointer rounded-xl border border-line bg-surface px-4 text-xs font-medium text-ink transition hover:bg-panel disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={!newEmail.trim() || !currentPassword || busy}
-                className="h-9 cursor-pointer rounded-xl bg-[#0f824e] px-4 text-xs font-semibold text-white transition hover:bg-[#0c6b40] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-accent dark:text-[#04110a] dark:hover:brightness-110"
-              >
-                {busy ? "Sending…" : "Send code"}
-              </button>
-            </div>
-          </form>
+              {error && (
+                <p role="alert" className="rounded-xl border border-fail/40 bg-err-bg px-3 py-2 text-xs text-fail">
+                  {error}
+                </p>
+              )}
+
+              <div className="flex justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  disabled={busy}
+                  className="h-9 cursor-pointer rounded-xl border border-line bg-surface px-4 text-xs font-medium text-ink transition hover:bg-panel disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={!newEmail.trim() || !currentPassword || busy}
+                  className="h-9 cursor-pointer rounded-xl bg-[#0f824e] px-4 text-xs font-semibold text-white transition hover:bg-[#0c6b40] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-accent dark:text-[#04110a] dark:hover:brightness-110"
+                >
+                  {busy ? "Sending…" : "Send codes"}
+                </button>
+              </div>
+            </form>
+          )
         ) : (
           <form onSubmit={handleVerifyCode} className="mt-5 space-y-4">
             <div>
-              <label htmlFor="ce-code" className="block text-xs font-medium text-ink">
-                6 digit code
+              <label htmlFor="ce-old-code" className="block text-xs font-medium text-ink">
+                Code sent to {currentEmail || "current email"}
               </label>
               <input
-                id="ce-code"
+                id="ce-old-code"
                 type="text"
                 inputMode="numeric"
                 pattern="[0-9]*"
                 maxLength={6}
                 required
                 autoFocus
-                value={code}
+                value={oldCode}
                 onChange={(e) => {
-                  setCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+                  setOldCode(e.target.value.replace(/\D/g, "").slice(0, 6));
                   setError("");
                 }}
-                placeholder="Enter the 6 digit code"
+                placeholder="6-digit code"
                 className="mt-1.5 h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-center font-mono text-base font-semibold tracking-widest text-ink placeholder:font-sans placeholder:tracking-normal placeholder:font-normal placeholder:text-muted/60 focus:border-accent focus:outline-none"
               />
             </div>
+
+            <div>
+              <label htmlFor="ce-new-code" className="block text-xs font-medium text-ink">
+                Code sent to {newEmail}
+              </label>
+              <input
+                id="ce-new-code"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={6}
+                required
+                value={newCode}
+                onChange={(e) => {
+                  setNewCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+                  setError("");
+                }}
+                placeholder="6-digit code"
+                className="mt-1.5 h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-center font-mono text-base font-semibold tracking-widest text-ink placeholder:font-sans placeholder:tracking-normal placeholder:font-normal placeholder:text-muted/60 focus:border-accent focus:outline-none"
+              />
+            </div>
+
+            {resendNotice && (
+              <p role="status" className="rounded-xl border border-accent/40 bg-pass-bg px-3.5 py-2 text-xs text-accent">
+                {resendNotice}
+              </p>
+            )}
 
             {error && (
               <p role="alert" className="rounded-xl border border-fail/40 bg-err-bg px-3 py-2 text-xs text-fail">
@@ -615,13 +711,26 @@ export function ChangeEmailModal({
               </p>
             )}
 
+            <div className="pt-1 text-center">
+              <button
+                type="button"
+                onClick={handleResendCodes}
+                disabled={resending || busy}
+                className="cursor-pointer text-xs font-medium text-accent hover:underline disabled:opacity-50"
+              >
+                {resending ? "Sending codes…" : "Resend codes (sent to both inboxes)"}
+              </button>
+            </div>
+
             <div className="flex items-center justify-between pt-2">
               <button
                 type="button"
                 onClick={() => {
                   setStep("request");
-                  setCode("");
+                  setOldCode("");
+                  setNewCode("");
                   setError("");
+                  setResendNotice("");
                 }}
                 disabled={busy}
                 className="cursor-pointer text-xs font-medium text-muted hover:text-ink"
@@ -639,10 +748,10 @@ export function ChangeEmailModal({
                 </button>
                 <button
                   type="submit"
-                  disabled={code.length !== 6 || busy}
+                  disabled={oldCode.length !== 6 || newCode.length !== 6 || busy}
                   className="h-9 cursor-pointer rounded-xl bg-[#0f824e] px-4 text-xs font-semibold text-white transition hover:bg-[#0c6b40] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-accent dark:text-[#04110a] dark:hover:brightness-110"
                 >
-                  {busy ? "Verifying…" : "Verify and change email"}
+                  {busy ? "Verifying…" : "Confirm email change"}
                 </button>
               </div>
             </div>

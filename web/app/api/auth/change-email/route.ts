@@ -1,17 +1,26 @@
 import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 import { getUser, tooManyAttempts } from "@/lib/auth";
-import { authClient } from "@/lib/supabase";
+import { anonKey, authClient, supabaseUrl } from "@/lib/supabase";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * POST /api/auth/change-email
  * Verifies current password and initiates an email change via Supabase Auth (Task M7, Figma 81).
+ * Uses a non-persisting Supabase client to check password without overriding session cookies.
  */
 export async function POST(req: Request) {
   const user = await getUser();
   if (!user) {
     return NextResponse.json({ error: "Your session expired. Please sign in again." }, { status: 401 });
+  }
+
+  if (user.isGoogle) {
+    return NextResponse.json(
+      { error: "You sign in with Google, so you don't have a password on Edge. Set a password first via reset password to change your email." },
+      { status: 400 }
+    );
   }
 
   if (await tooManyAttempts(`change-email:${user.id}`, 6, 15 * 60_000)) {
@@ -39,8 +48,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Enter your current password." }, { status: 400 });
   }
 
-  const supabase = await authClient();
-  const { error: pwErr } = await supabase.auth.signInWithPassword({
+  // Verify password with an isolated client (persistSession: false) so the existing session is not replaced
+  const verifyClient = createClient(supabaseUrl(), anonKey(), {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { error: pwErr } = await verifyClient.auth.signInWithPassword({
     email: user.email,
     password: currentPassword,
   });
@@ -48,6 +60,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Incorrect current password." }, { status: 400 });
   }
 
+  const supabase = await authClient();
   const { error } = await supabase.auth.updateUser({ email: newEmail });
   if (error) {
     if (error.code === "over_email_send_rate_limit") {
@@ -62,5 +75,5 @@ export async function POST(req: Request) {
     );
   }
 
-  return NextResponse.json({ ok: true, newEmail });
+  return NextResponse.json({ ok: true, newEmail, oldEmail: user.email });
 }

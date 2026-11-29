@@ -1092,6 +1092,8 @@ export default function SettingsView() {
         {/* Change Email Modal (Figma 81) */}
         {showChangeEmailModal && (
           <ChangeEmailModal
+            currentEmail={email}
+            isGoogle={isGoogle}
             onClose={() => setShowChangeEmailModal(false)}
             onChanged={(updatedEmail) => {
               setEmail(updatedEmail);
