@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { IconCheckCircle, IconX } from "../../_components/icons";
 import { handleSessionExpired } from "@/lib/client-auth";
@@ -9,9 +10,11 @@ import { handleSessionExpired } from "@/lib/client-auth";
  * Reusable re-authentication gate for sensitive Security & Profile actions (M6, M7, M8).
  */
 export function ConfirmItIsYouModal({
+  isGoogle = false,
   onClose,
   onConfirmed,
 }: {
+  isGoogle?: boolean;
   onClose: () => void;
   onConfirmed: (verifiedPassword: string) => void;
 }) {
@@ -71,94 +74,116 @@ export function ConfirmItIsYouModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          <div>
-            <label htmlFor="reauth-password" className="block text-xs font-medium text-ink">
-              Password
-            </label>
-            <div className="relative mt-1.5">
-              <input
-                id="reauth-password"
-                type={showPw ? "text" : "password"}
-                autoComplete="current-password"
-                required
-                autoFocus
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  setError("");
-                }}
-                placeholder="Your password"
-                className="h-11 w-full rounded-xl border border-line bg-surface px-3.5 pr-16 text-sm text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
-              />
+        {isGoogle ? (
+          <div className="mt-5 space-y-4">
+            <div className="rounded-xl border border-line bg-panel p-4 text-xs leading-relaxed text-muted">
+              You sign in with Google, so you don&apos;t have a password on Edge.
+              To set a password, use the{" "}
+              <Link href="/forgot-password" className="font-medium text-accent underline underline-offset-2">
+                password reset
+              </Link>{" "}
+              link sent to your email.
+            </div>
+            <div className="flex justify-end pt-2">
               <button
                 type="button"
-                onClick={() => setShowPw((v) => !v)}
-                className="absolute inset-y-0 right-2 my-auto h-7 cursor-pointer rounded-full px-2.5 text-xs font-medium text-[#0f824e] hover:underline dark:text-accent"
-                aria-label={showPw ? "Hide password" : "Show password"}
+                onClick={onClose}
+                className="h-9 cursor-pointer rounded-xl border border-line bg-surface px-4 text-xs font-medium text-ink transition hover:bg-panel"
               >
-                {showPw ? "Hide" : "Show"}
+                Close
               </button>
             </div>
           </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+            <div>
+              <label htmlFor="reauth-password" className="block text-xs font-medium text-ink">
+                Password
+              </label>
+              <div className="relative mt-1.5">
+                <input
+                  id="reauth-password"
+                  type={showPw ? "text" : "password"}
+                  autoComplete="current-password"
+                  required
+                  autoFocus
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setError("");
+                  }}
+                  placeholder="Your password"
+                  className="h-11 w-full rounded-xl border border-line bg-surface px-3.5 pr-16 text-sm text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPw((v) => !v)}
+                  className="absolute inset-y-0 right-2 my-auto h-7 cursor-pointer rounded-full px-2.5 text-xs font-medium text-[#0f824e] hover:underline dark:text-accent"
+                  aria-label={showPw ? "Hide password" : "Show password"}
+                >
+                  {showPw ? "Hide" : "Show"}
+                </button>
+              </div>
+            </div>
 
-          <div>
-            <label htmlFor="reauth-code" className="block text-xs font-medium text-ink">
-              {mode === "totp" ? "6 digit code" : "Backup code"}
-            </label>
-            <input
-              id="reauth-code"
-              type="text"
-              inputMode={mode === "totp" ? "numeric" : "text"}
-              value={code}
-              onChange={(e) => {
-                const val =
-                  mode === "totp"
-                    ? e.target.value.replace(/\D/g, "").slice(0, 6)
-                    : e.target.value.toUpperCase();
-                setCode(val);
-                setError("");
-              }}
-              placeholder={mode === "totp" ? "Enter the code" : "XXXX-XXXX"}
-              className="mt-1.5 h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-sm text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={() => {
-                setMode((m) => (m === "totp" ? "backup" : "totp"));
-                setCode("");
-                setError("");
-              }}
-              className="mt-2 cursor-pointer text-xs font-medium text-[#0f824e] hover:underline dark:text-accent"
-            >
-              {mode === "totp" ? "Use a backup code" : "Use authenticator app instead"}
-            </button>
-          </div>
+            <div>
+              <label htmlFor="reauth-code" className="block text-xs font-medium text-ink">
+                {mode === "totp" ? "6 digit code" : "Backup code"}
+              </label>
+              <input
+                id="reauth-code"
+                type="text"
+                inputMode={mode === "totp" ? "numeric" : "text"}
+                value={code}
+                onChange={(e) => {
+                  const val =
+                    mode === "totp"
+                      ? e.target.value.replace(/\D/g, "").slice(0, 6)
+                      : e.target.value.toUpperCase();
+                  setCode(val);
+                  setError("");
+                }}
+                placeholder={mode === "totp" ? "Enter the code" : "XXXX-XXXX"}
+                className="mt-1.5 h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-sm text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setMode((m) => (m === "totp" ? "backup" : "totp"));
+                  setCode("");
+                  setError("");
+                }}
+                className="mt-2 cursor-pointer text-xs font-medium text-[#0f824e] hover:underline dark:text-accent"
+              >
+                {mode === "totp" ? "Use a backup code" : "Use authenticator app instead"}
+              </button>
+            </div>
 
-          {error && (
-            <p role="alert" className="rounded-xl border border-fail/40 bg-err-bg px-3 py-2 text-xs text-fail">
-              {error}
-            </p>
-          )}
+            {error && (
+              <p role="alert" className="rounded-xl border border-fail/40 bg-err-bg px-3 py-2 text-xs text-fail">
+                {error}
+              </p>
+            )}
 
-          <div className="flex justify-end gap-2.5 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={busy}
-              className="h-9 cursor-pointer rounded-xl border border-line bg-surface px-4 text-xs font-medium text-ink transition hover:bg-panel disabled:opacity-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={!password || busy}
-              className="h-9 cursor-pointer rounded-xl bg-[#0f824e] px-4 text-xs font-semibold text-white transition hover:bg-[#0c6b40] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-accent dark:text-[#04110a] dark:hover:brightness-110"
-            >
-              {busy ? "Confirming…" : "Confirm"}
-            </button>
-          </div>
-        </form>
+            <div className="flex justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={busy}
+                className="h-9 cursor-pointer rounded-xl border border-line bg-surface px-4 text-xs font-medium text-ink transition hover:bg-panel disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={!password || busy}
+                className="h-9 cursor-pointer rounded-xl bg-[#0f824e] px-4 text-xs font-semibold text-white transition hover:bg-[#0c6b40] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-accent dark:text-[#04110a] dark:hover:brightness-110"
+              >
+                {busy ? "Confirming…" : "Confirm"}
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );
@@ -212,7 +237,6 @@ export function ChangePasswordModal({
         body: JSON.stringify({
           currentPassword,
           password: newPassword,
-          minLength: 12,
           signOutOthers: true,
         }),
       });

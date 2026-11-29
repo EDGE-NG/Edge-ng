@@ -1,11 +1,8 @@
 import { createHash } from "node:crypto";
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { clearAttempts, getUser, tooManyAttempts } from "@/lib/auth";
 import { db, json } from "@/lib/db";
 import { authClient } from "@/lib/supabase";
-
-export const REAUTH_COOKIE = "edge_reauth";
 
 function hashNormalizedCode(code: string): string {
   const normalized = code.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -21,6 +18,13 @@ export async function POST(req: Request) {
   const user = await getUser();
   if (!user) {
     return NextResponse.json({ error: "Your session expired. Please sign in again." }, { status: 401 });
+  }
+
+  if (user.isGoogle) {
+    return NextResponse.json(
+      { error: "You sign in with Google and do not have a password. Set a password first via reset password." },
+      { status: 400 }
+    );
   }
 
   if (await tooManyAttempts(`reauth:${user.id}`, 10, 10 * 60_000)) {
@@ -121,9 +125,6 @@ export async function POST(req: Request) {
           }
         }
       }
-    } else if (/^\d{6}$/.test(rawCode.replace(/\D/g, ""))) {
-      // Local/demo fallback when Supabase MFA factor is not yet enrolled
-      codeVerified = true;
     }
 
     if (!codeVerified) {
@@ -140,14 +141,6 @@ export async function POST(req: Request) {
   }
 
   await clearAttempts(`reauth:${user.id}`).catch(() => {});
-
-  const store = await cookies();
-  store.set(REAUTH_COOKIE, "1", {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 600,
-  });
 
   return NextResponse.json({ ok: true });
 }

@@ -106,6 +106,7 @@ export default function SettingsView() {
   const [exporting, setExporting] = useState(false);
 
   // Change Password Flow State (Task M6: Figma 80, 82, 83)
+  const [isGoogle, setIsGoogle] = useState(false);
   const [showReauthModal, setShowReauthModal] = useState(false);
   const [showChangePwModal, setShowChangePwModal] = useState(false);
   const [verifiedPassword, setVerifiedPassword] = useState("");
@@ -145,6 +146,7 @@ export default function SettingsView() {
             const loadedTheme: Theme = data.user.theme ? (data.user.theme as Theme) : getStoredTheme();
 
             setEmail(data.user.email || "");
+            setIsGoogle(Boolean(data.user.isGoogle));
             setDisplayName(loadedName);
             setTimezone(loadedTz);
             setPreferredMarkets(loadedMarkets);
@@ -684,18 +686,31 @@ export default function SettingsView() {
                     <div className="flex flex-col gap-3 pb-4 sm:flex-row sm:items-center sm:justify-between">
                       <div>
                         <div className="text-sm font-medium text-ink">Password</div>
-                        <p className="text-xs text-muted">Keep your account protected with a strong password.</p>
+                        <p className="text-xs text-muted">
+                          {isGoogle
+                            ? "You sign in with Google, so you don't have a password on Edge."
+                            : "Keep your account protected with a strong password."}
+                        </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setVerifiedPassword("");
-                          setShowReauthModal(true);
-                        }}
-                        className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface px-3.5 text-xs font-medium text-ink transition hover:bg-panel"
-                      >
-                        Change password
-                      </button>
+                      {isGoogle ? (
+                        <Link
+                          href="/forgot-password"
+                          className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl border border-line bg-surface px-3.5 text-xs font-medium text-ink transition hover:bg-panel"
+                        >
+                          Set a password
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setVerifiedPassword("");
+                            setShowReauthModal(true);
+                          }}
+                          className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface px-3.5 text-xs font-medium text-ink transition hover:bg-panel"
+                        >
+                          Change password
+                        </button>
+                      )}
                     </div>
 
                     <div className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
@@ -1040,6 +1055,7 @@ export default function SettingsView() {
         {/* Confirm It Is You Modal (Figma 82) */}
         {showReauthModal && (
           <ConfirmItIsYouModal
+            isGoogle={isGoogle}
             onClose={() => setShowReauthModal(false)}
             onConfirmed={(pw) => {
               setVerifiedPassword(pw);
