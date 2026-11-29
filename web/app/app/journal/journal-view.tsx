@@ -85,6 +85,24 @@ export default function JournalView() {
   const [customFrom, setCustomFrom] = useState<string>("");
   const [customTo, setCustomTo] = useState<string>("");
   const [dateDropdownOpen, setDateDropdownOpen] = useState(false);
+  const dateDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Close date dropdown on Escape
+  useEffect(() => {
+    if (!dateDropdownOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDateDropdownOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [dateDropdownOpen]);
+
+  // Move focus into the date dropdown when it opens
+  useEffect(() => {
+    if (!dateDropdownOpen || !dateDropdownRef.current) return;
+    const firstButton = dateDropdownRef.current.querySelector("button");
+    firstButton?.focus();
+  }, [dateDropdownOpen]);
 
   useEffect(() => {
     let alive = true;
@@ -312,15 +330,23 @@ export default function JournalView() {
 
             <div className="relative">
               <button
+                id="date-range-label"
                 type="button"
                 onClick={() => setDateDropdownOpen(!dateDropdownOpen)}
+                aria-haspopup="dialog"
                 className={`flex items-center gap-2 rounded-lg border border-line bg-surface/50 px-3 py-1.5 text-xs font-medium text-ink transition hover:border-accent ${dateDropdownOpen ? "border-accent" : ""}`}
               >
                 {dateRangeLabels[dateRange]}
                 <IconChevronRight className="h-4 w-4 text-muted ml-auto" />
               </button>
               {dateDropdownOpen && (
-                <div className="absolute right-0 mt-2 w-56 rounded-lg border border-line bg-panel shadow-lg z-10">
+                <div
+                  ref={dateDropdownRef}
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="date-range-label"
+                  className="absolute right-0 mt-2 w-56 rounded-lg border border-line bg-panel shadow-lg z-10"
+                >
                   <button
                     type="button"
                     onClick={() => setDateRange("today")}
