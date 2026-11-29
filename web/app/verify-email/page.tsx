@@ -31,24 +31,23 @@ function VerifyEmailContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const rawEmail = searchParams.get("email") || "";
-  const [email, setEmail] = useState(() => rawEmail.trim().toLowerCase());
+  const [email] = useState(() => {
+    if (rawEmail) return rawEmail.trim().toLowerCase();
+    try {
+      return (sessionStorage.getItem("edge_verify_email") ?? "").trim().toLowerCase();
+    } catch {
+      return "";
+    }
+  });
   const rawFrom = searchParams.get("from");
   const destination = getSafeDestination(rawFrom);
 
   useEffect(() => {
-    if (rawEmail) {
-      try {
-        sessionStorage.setItem("edge_verify_email", rawEmail);
-      } catch {
-        /* ignore */
-      }
-    } else {
-      try {
-        const saved = sessionStorage.getItem("edge_verify_email");
-        if (saved) setEmail(saved.trim().toLowerCase());
-      } catch {
-        /* ignore */
-      }
+    if (!rawEmail) return;
+    try {
+      sessionStorage.setItem("edge_verify_email", rawEmail);
+    } catch {
+      /* ignore */
     }
   }, [rawEmail]);
 
