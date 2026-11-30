@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import AppFrame from "../../_components/app-frame";
 import { IconBook, IconCheck, IconChevronRight, IconRetry, IconX } from "../../_components/icons";
@@ -81,7 +81,7 @@ export default function JournalView() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [notesState, setNotesState] = useState<Record<string, { notes: string; lessons: string; saving: boolean; saved: boolean }>>({});
   const [searchQuery, setSearchQuery] = useState("");
-  const [dateRange, setDateRange] = useState<"today" | "this_week" | "last_7_days" | "this_month" | "last_3_months" | "custom">("this_week");
+  const [dateRange, setDateRange] = useState<"all_time" | "today" | "this_week" | "last_7_days" | "this_month" | "last_3_months" | "custom">("all_time");
   const [customFrom, setCustomFrom] = useState<string>("");
   const [customTo, setCustomTo] = useState<string>("");
   const [dateDropdownOpen, setDateDropdownOpen] = useState(false);
@@ -102,6 +102,18 @@ export default function JournalView() {
     if (!dateDropdownOpen || !dateDropdownRef.current) return;
     const firstButton = dateDropdownRef.current.querySelector("button");
     firstButton?.focus();
+  }, [dateDropdownOpen]);
+
+  // Close date dropdown when clicking outside
+  useEffect(() => {
+    if (!dateDropdownOpen) return;
+    const onClick = (e: MouseEvent) => {
+      if (dateDropdownRef.current && !dateDropdownRef.current.contains(e.target as Node)) {
+        setDateDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onClick);
+    return () => document.removeEventListener("mousedown", onClick);
   }, [dateDropdownOpen]);
 
   useEffect(() => {
@@ -185,20 +197,22 @@ export default function JournalView() {
   const broke = (e: JournalEntry) => Boolean(e.override) || e.resolution === "overridden";
 
   const inDateRange = (e: JournalEntry): boolean => {
+    if (dateRange === "all_time") return true;
     const decided = new Date(e.decidedAt);
     const now = new Date();
-    now.setHours(0, 0, 0, 0);
+    const todayStart = new Date(now);
+    todayStart.setHours(0, 0, 0, 0);
     switch (dateRange) {
       case "today":
-        return decided.toDateString() === now.toDateString();
+        return decided >= todayStart && decided <= now;
       case "this_week": {
-        const weekStart = new Date(now);
-        weekStart.setDate(now.getDate() - now.getDay());
+        const weekStart = new Date(todayStart);
+        weekStart.setDate(todayStart.getDate() - todayStart.getDay());
         return decided >= weekStart && decided <= now;
       }
       case "last_7_days": {
-        const sevenDaysAgo = new Date(now);
-        sevenDaysAgo.setDate(now.getDate() - 7);
+        const sevenDaysAgo = new Date(todayStart);
+        sevenDaysAgo.setDate(todayStart.getDate() - 7);
         return decided >= sevenDaysAgo && decided <= now;
       }
       case "this_month": {
@@ -211,8 +225,10 @@ export default function JournalView() {
       }
       case "custom": {
         if (!customFrom || !customTo) return true;
-        const from = new Date(customFrom);
-        const to = new Date(customTo);
+        const [fy, fm, fd] = customFrom.split("-").map(Number);
+        const [ty, tm, td] = customTo.split("-").map(Number);
+        const from = new Date(fy, fm - 1, fd);
+        const to = new Date(ty, tm - 1, td);
         to.setHours(23, 59, 59, 999);
         return decided >= from && decided <= to;
       }
@@ -241,9 +257,10 @@ export default function JournalView() {
     return true;
   });
 
-  const activeFilters = searchQuery.trim() || dateRange !== "this_week" || customFrom || customTo;
+  const activeFilters = searchQuery.trim() || dateRange !== "all_time" || customFrom || customTo;
 
   const dateRangeLabels: Record<string, string> = {
+    all_time: "All time",
     today: "Today",
     this_week: "This week",
     last_7_days: "Last 7 days",
@@ -269,23 +286,23 @@ export default function JournalView() {
             <div className="rounded-xl border border-line bg-panel p-5 sm:p-6">
               <div className="text-xs font-semibold uppercase tracking-wider text-muted">Followed your plan</div>
               <div className="mt-1 text-3xl font-light tracking-tight text-ink">
-                {entries.length > 0 ? Math.round((entries.filter((e) => !broke(e)).length / entries.length) * 100) : 0}%
+                {filtered.length > 0 ? Math.round((filtered.filter((e) => !broke(e)).length / filtered.length) * 100) : 0}%
               </div>
               <div className="mt-1 text-xs text-muted">
-                {entries.filter((e) => !broke(e)).length} of {entries.length} decisions
+                {filtered.filter((e) => !broke(e)).length} of {filtered.length} decisions
               </div>
             </div>
             <div className="rounded-xl border border-line bg-panel p-5 sm:p-6">
               <div className="text-xs font-semibold uppercase tracking-wider text-muted">Broke a rule</div>
               <div className="mt-1 text-3xl font-light tracking-tight text-fail">
-                {entries.filter(broke).length}
+                {filtered.filter(broke).length}
               </div>
               <div className="mt-1 text-xs text-muted">Overridden decisions</div>
             </div>
             <div className="rounded-xl border border-line bg-panel p-5 sm:p-6">
               <div className="text-xs font-semibold uppercase tracking-wider text-muted">Waiting for an outcome</div>
               <div className="mt-1 text-3xl font-light tracking-tight text-maybe">
-                {entries.filter((e) => e.resolution === "placed" && e.trade?.state !== "closed").length}
+                {filtered.filter((e) => e.resolution === "placed" && e.trade?.state !== "closed").length}
               </div>
               <div className="mt-1 text-xs text-muted">Add the result to finish the entry</div>
             </div>
@@ -295,10 +312,10 @@ export default function JournalView() {
           <div className="flex flex-wrap gap-1.5 rounded-lg border border-line bg-surface/60 p-1">
             {(
               [
-                { id: "all", label: "All", count: entries.length },
-                { id: "followed", label: "Followed plan", count: entries.filter((e) => !broke(e)).length },
-                { id: "broke", label: "Broke a rule", count: entries.filter(broke).length },
-                { id: "needs_outcome", label: "Needs outcome", count: entries.filter((e) => e.resolution === "placed" && e.trade?.state !== "closed").length },
+                { id: "all", label: "All", count: filtered.length },
+                { id: "followed", label: "Followed plan", count: filtered.filter((e) => !broke(e)).length },
+                { id: "broke", label: "Broke a rule", count: filtered.filter(broke).length },
+                { id: "needs_outcome", label: "Needs outcome", count: filtered.filter((e) => e.resolution === "placed" && e.trade?.state !== "closed").length },
               ] as const
             ).map((tab) => (
               <button
@@ -319,7 +336,9 @@ export default function JournalView() {
           {/* Search + Date range */}
           <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
             <div className="relative flex-1 sm:w-64">
+              <label htmlFor="journal-search" className="sr-only">Search trades</label>
               <input
+                id="journal-search"
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -334,10 +353,12 @@ export default function JournalView() {
                 type="button"
                 onClick={() => setDateDropdownOpen(!dateDropdownOpen)}
                 aria-haspopup="dialog"
+                aria-expanded={dateDropdownOpen}
+                aria-label="Date range"
                 className={`flex items-center gap-2 rounded-lg border border-line bg-surface/50 px-3 py-1.5 text-xs font-medium text-ink transition hover:border-accent ${dateDropdownOpen ? "border-accent" : ""}`}
               >
                 {dateRangeLabels[dateRange]}
-                <IconChevronRight className="h-4 w-4 text-muted ml-auto" />
+                <IconChevronRight className={`h-4 w-4 text-muted ml-auto ${dateDropdownOpen ? "rotate-180" : ""}`} />
               </button>
               {dateDropdownOpen && (
                 <div
@@ -349,56 +370,72 @@ export default function JournalView() {
                 >
                   <button
                     type="button"
-                    onClick={() => setDateRange("today")}
-                    className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "today" ? "bg-accent/10 text-accent" : "text-muted"}`}
-                  >
+                    onClick={() => {
+                      setDateRange("today");
+                      setDateDropdownOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "today" ? "bg-accent/10 text-accent" : "text-muted"}`}>
                     Today
                   </button>
                   <button
                     type="button"
-                    onClick={() => setDateRange("this_week")}
-                    className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "this_week" ? "bg-accent/10 text-accent" : "text-muted"}`}
-                  >
+                    onClick={() => {
+                      setDateRange("this_week");
+                      setDateDropdownOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "this_week" ? "bg-accent/10 text-accent" : "text-muted"}`}>
                     This week
                   </button>
                   <button
                     type="button"
-                    onClick={() => setDateRange("last_7_days")}
-                    className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "last_7_days" ? "bg-accent/10 text-accent" : "text-muted"}`}
-                  >
+                    onClick={() => {
+                      setDateRange("last_7_days");
+                      setDateDropdownOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "last_7_days" ? "bg-accent/10 text-accent" : "text-muted"}`}>
                     Last 7 days
                   </button>
                   <button
                     type="button"
-                    onClick={() => setDateRange("this_month")}
-                    className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "this_month" ? "bg-accent/10 text-accent" : "text-muted"}`}
-                  >
+                    onClick={() => {
+                      setDateRange("this_month");
+                      setDateDropdownOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "this_month" ? "bg-accent/10 text-accent" : "text-muted"}`}>
                     This month
                   </button>
                   <button
                     type="button"
-                    onClick={() => setDateRange("last_3_months")}
-                    className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "last_3_months" ? "bg-accent/10 text-accent" : "text-muted"}`}
-                  >
+                    onClick={() => {
+                      setDateRange("last_3_months");
+                      setDateDropdownOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "last_3_months" ? "bg-accent/10 text-accent" : "text-muted"}`}>
                     Last 3 months
                   </button>
                   <button
                     type="button"
-                    onClick={() => setDateRange("custom")}
-                    className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "custom" ? "bg-accent/10 text-accent" : "text-muted"}`}
-                  >
+                    onClick={() => {
+                      setDateRange("custom");
+                      setDateDropdownOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "custom" ? "bg-accent/10 text-accent" : "text-muted"}`}>
                     Custom range
                   </button>
                   {dateRange === "custom" && (
                     <div className="p-3 space-y-3 border-t border-line">
                       <div className="flex gap-3">
+                        <label htmlFor="custom-from" className="sr-only">From date</label>
                         <input
+                          id="custom-from"
                           type="date"
                           value={customFrom}
                           onChange={(e) => setCustomFrom(e.target.value)}
                           className="flex-1 pl-3 py-1.5 rounded-lg border border-line bg-surface/50 text-xs text-ink focus:border-accent focus:outline-none"
                         />
+                        <label htmlFor="custom-to" className="sr-only">To date</label>
                         <input
+                          id="custom-to"
                           type="date"
                           value={customTo}
                           onChange={(e) => setCustomTo(e.target.value)}
@@ -423,15 +460,32 @@ export default function JournalView() {
         )}
 
         {/* Empty state */}
-        {!loading && filtered.length === 0 && (
+        {!loading && filtered.length === 0 && entries.length === 0 && (
+          <div className="flex flex-col items-center justify-center rounded-xl border border-line bg-surface/30 p-10 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-track text-muted">
+              <IconBook className="h-6 w-6" />
+            </div>
+            <h3 className="mt-4 text-base font-medium text-ink">No journal entries yet</h3>
+            <p className="mt-1 max-w-md text-sm text-muted">
+              When you evaluate trade setups in the workspace, Edge logs each decision, snapshot, and override reason
+              here so you can review your discipline over time.
+            </p>
+            <div className="mt-6">
+              <Link href="/app/workspace" className="btn btn-main btn-sm">
+                Open Trade Workspace
+              </Link>
+            </div>
+          </div>
+        )}
+        {!loading && filtered.length === 0 && entries.length > 0 && (
           <div className="flex flex-col items-center justify-center rounded-xl border border-line bg-surface/30 p-10 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-track text-muted">
               <IconBook className="h-6 w-6" />
             </div>
             <h3 className="mt-4 text-base font-medium text-ink">No trades match</h3>
             <p className="mt-1 max-w-md text-sm text-muted">
-              {searchQuery.trim() && dateRange !== "this_week"
-                ? `Nothing for “${searchQuery}” under ${filter === "broke" ? "Broke a rule" : filter === "followed" ? "Followed plan" : filter === "needs_outcome" ? "Needs outcome" : "All"} this week.`
+              {searchQuery.trim() && dateRange !== "all_time"
+                ? `Nothing for “${searchQuery}” under ${filter === "broke" ? "Broke a rule" : filter === "followed" ? "Followed plan" : filter === "needs_outcome" ? "Needs outcome" : "All"} this ${dateRangeLabels[dateRange]}.`
                 : searchQuery.trim()
                 ? `Nothing for “${searchQuery}” under ${dateRangeLabels[dateRange]}.`
                 : `Nothing for “${dateRangeLabels[dateRange]}”.`}
@@ -442,7 +496,7 @@ export default function JournalView() {
                   type="button"
                   onClick={() => {
                     setSearchQuery("");
-                    setDateRange("this_week");
+                    setDateRange("all_time");
                     setCustomFrom("");
                     setCustomTo("");
                   }}
