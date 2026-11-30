@@ -21,6 +21,7 @@ export interface User {
   timezone: string;
   created_at: string;
   avatarUrl?: string | null;
+  isGoogle?: boolean;
 }
 
 /**
@@ -46,6 +47,8 @@ export async function getUser(): Promise<User | null> {
   );
   const settings = json(p?.settings, {}) as { avatarUrl?: string };
   const meta = (authUser.user_metadata ?? {}) as { name?: string; avatarUrl?: string };
+  const appMeta = (authUser.app_metadata ?? {}) as { provider?: string; providers?: string[] };
+  const isGoogle = appMeta.provider === "google" && !appMeta.providers?.includes("email");
   return {
     id: authUser.id,
     email: authUser.email ?? "",
@@ -53,5 +56,6 @@ export async function getUser(): Promise<User | null> {
     timezone: p?.timezone ?? "UTC",
     created_at: p?.created_at ?? authUser.created_at,
     avatarUrl: settings.avatarUrl ?? meta.avatarUrl ?? null,
+    isGoogle: Boolean(isGoogle),
   };
 }
