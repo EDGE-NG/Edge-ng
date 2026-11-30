@@ -224,13 +224,28 @@ export default function JournalView() {
         return decided >= threeMonthsAgo && decided <= now;
       }
       case "custom": {
-        if (!customFrom || !customTo) return true;
-        const [fy, fm, fd] = customFrom.split("-").map(Number);
-        const [ty, tm, td] = customTo.split("-").map(Number);
-        const from = new Date(fy, fm - 1, fd);
-        const to = new Date(ty, tm - 1, td);
-        to.setHours(23, 59, 59, 999);
-        return decided >= from && decided <= to;
+        if (!customFrom && !customTo) return true;
+        const fy = customFrom ? Number(customFrom.split("-")[0]) : null;
+        const fm = customFrom ? Number(customFrom.split("-")[1]) : null;
+        const fd = customFrom ? Number(customFrom.split("-")[2]) : null;
+        const ty = customTo ? Number(customTo.split("-")[0]) : null;
+        const tm = customTo ? Number(customTo.split("-")[1]) : null;
+        const td = customTo ? Number(customTo.split("-")[2]) : null;
+        let from: Date | null = null;
+        let to: Date | null = null;
+        if (fy && fm && fd) from = new Date(fy, fm - 1, fd);
+        if (ty && tm && td) to = new Date(ty, tm - 1, td);
+        if (from && to && from > to) [from, to] = [to, from];
+        if (from && to) {
+          to.setHours(23, 59, 59, 999);
+          return decided >= from && decided <= to;
+        }
+        if (from) return decided >= from;
+        if (to) {
+          to.setHours(23, 59, 59, 999);
+          return decided <= to;
+        }
+        return true;
       }
       default:
         return true;
@@ -248,16 +263,17 @@ export default function JournalView() {
     );
   };
 
-  const filtered = entries.filter((e) => {
-    if (!matchesSearch(e)) return false;
-    if (!inDateRange(e)) return false;
+  const inView = entries.filter((e) => matchesSearch(e) && inDateRange(e));
+
+  const filtered = inView.filter((e) => {
     if (filter === "followed") return !broke(e);
     if (filter === "broke") return broke(e);
     if (filter === "needs_outcome") return e.resolution === "placed" && e.trade?.state !== "closed";
     return true;
   });
 
-  const activeFilters = searchQuery.trim() || dateRange !== "all_time" || customFrom || customTo;
+  const activeFilters =
+    searchQuery.trim() || dateRange !== "all_time" || customFrom || customTo || filter !== "all";
 
   const dateRangeLabels: Record<string, string> = {
     all_time: "All time",
@@ -286,23 +302,23 @@ export default function JournalView() {
             <div className="rounded-xl border border-line bg-panel p-5 sm:p-6">
               <div className="text-xs font-semibold uppercase tracking-wider text-muted">Followed your plan</div>
               <div className="mt-1 text-3xl font-light tracking-tight text-ink">
-                {filtered.length > 0 ? Math.round((filtered.filter((e) => !broke(e)).length / filtered.length) * 100) : 0}%
+                {inView.length > 0 ? Math.round((inView.filter((e) => !broke(e)).length / inView.length) * 100) : 0}%
               </div>
               <div className="mt-1 text-xs text-muted">
-                {filtered.filter((e) => !broke(e)).length} of {filtered.length} decisions
+                {inView.filter((e) => !broke(e)).length} of {inView.length} decisions
               </div>
             </div>
             <div className="rounded-xl border border-line bg-panel p-5 sm:p-6">
               <div className="text-xs font-semibold uppercase tracking-wider text-muted">Broke a rule</div>
               <div className="mt-1 text-3xl font-light tracking-tight text-fail">
-                {filtered.filter(broke).length}
+                {inView.filter(broke).length}
               </div>
               <div className="mt-1 text-xs text-muted">Overridden decisions</div>
             </div>
             <div className="rounded-xl border border-line bg-panel p-5 sm:p-6">
               <div className="text-xs font-semibold uppercase tracking-wider text-muted">Waiting for an outcome</div>
               <div className="mt-1 text-3xl font-light tracking-tight text-maybe">
-                {filtered.filter((e) => e.resolution === "placed" && e.trade?.state !== "closed").length}
+                {inView.filter((e) => e.resolution === "placed" && e.trade?.state !== "closed").length}
               </div>
               <div className="mt-1 text-xs text-muted">Add the result to finish the entry</div>
             </div>
@@ -312,10 +328,10 @@ export default function JournalView() {
           <div className="flex flex-wrap gap-1.5 rounded-lg border border-line bg-surface/60 p-1">
             {(
               [
-                { id: "all", label: "All", count: filtered.length },
-                { id: "followed", label: "Followed plan", count: filtered.filter((e) => !broke(e)).length },
-                { id: "broke", label: "Broke a rule", count: filtered.filter(broke).length },
-                { id: "needs_outcome", label: "Needs outcome", count: filtered.filter((e) => e.resolution === "placed" && e.trade?.state !== "closed").length },
+                { id: "all", label: "All", count: inView.length },
+                { id: "followed", label: "Followed plan", count: inView.filter((e) => !broke(e)).length },
+                { id: "broke", label: "Broke a rule", count: inView.filter(broke).length },
+                { id: "needs_outcome", label: "Needs outcome", count: inView.filter((e) => e.resolution === "placed" && e.trade?.state !== "closed").length },
               ] as const
             ).map((tab) => (
               <button
@@ -358,7 +374,7 @@ export default function JournalView() {
                 className={`flex items-center gap-2 rounded-lg border border-line bg-surface/50 px-3 py-1.5 text-xs font-medium text-ink transition hover:border-accent ${dateDropdownOpen ? "border-accent" : ""}`}
               >
                 {dateRangeLabels[dateRange]}
-                <IconChevronRight className={`h-4 w-4 text-muted ml-auto ${dateDropdownOpen ? "rotate-180" : ""}`} />
+                <IconChevronRight className={`h-4 w-4 text-muted ml-auto ${dateDropdownOpen ? "rotate-90" : ""}`} />
               </button>
               {dateDropdownOpen && (
                 <div
@@ -368,6 +384,15 @@ export default function JournalView() {
                   aria-labelledby="date-range-label"
                   className="absolute right-0 mt-2 w-56 rounded-lg border border-line bg-panel shadow-lg z-10"
                 >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDateRange("all_time");
+                      setDateDropdownOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "all_time" ? "bg-accent/10 text-accent" : "text-muted"}`}>
+                    All time
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -485,10 +510,10 @@ export default function JournalView() {
             <h3 className="mt-4 text-base font-medium text-ink">No trades match</h3>
             <p className="mt-1 max-w-md text-sm text-muted">
               {searchQuery.trim() && dateRange !== "all_time"
-                ? `Nothing for “${searchQuery}” under ${filter === "broke" ? "Broke a rule" : filter === "followed" ? "Followed plan" : filter === "needs_outcome" ? "Needs outcome" : "All"} this ${dateRangeLabels[dateRange]}.`
+                ? `Nothing for “${searchQuery}” under ${filter === "broke" ? "Broke a rule" : filter === "followed" ? "Followed plan" : filter === "needs_outcome" ? "Needs outcome" : "All"} ${dateRangeLabels[dateRange]}.`
                 : searchQuery.trim()
                 ? `Nothing for “${searchQuery}” under ${dateRangeLabels[dateRange]}.`
-                : `Nothing for “${dateRangeLabels[dateRange]}”.`}
+                : `Nothing for ${dateRangeLabels[dateRange]}.`}
             </p>
             {activeFilters && (
               <div className="mt-6">
@@ -499,6 +524,7 @@ export default function JournalView() {
                     setDateRange("all_time");
                     setCustomFrom("");
                     setCustomTo("");
+                    setFilter("all");
                   }}
                   className="btn btn-sm text-xs"
                 >
