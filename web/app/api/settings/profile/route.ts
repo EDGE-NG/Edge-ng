@@ -48,6 +48,7 @@ export async function GET() {
       theme: profile?.theme ?? "dark",
       createdAt: profile?.created_at ?? user.created_at,
       avatarUrl: settings.avatarUrl ?? null,
+      isGoogle: Boolean(user.isGoogle),
     },
   });
 }
