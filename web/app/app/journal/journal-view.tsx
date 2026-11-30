@@ -6,7 +6,9 @@ import AppFrame from "../../_components/app-frame";
 import { IconBook, IconCheck, IconRetry, IconX } from "../../_components/icons";
 import { toast } from "../../_components/toaster";
 import MonthReview from "./month-review";
+import { OutcomeBadge, TradeOutcome } from "../../_components/trade-outcome";
 import { handleSessionExpired } from "@/lib/client-auth";
+import type { TradeView } from "@/lib/outcome";
 
 interface OverrideInfo {
   id: string;
@@ -68,12 +70,14 @@ interface JournalEntry {
   userNotes: string;
   lessons: string;
   executionQuality: string | null;
+  /** Task D5: the placed trade Edge watches, and how it ended. */
+  trade: TradeView | null;
 }
 
 export default function JournalView() {
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<"all" | "approved" | "denied" | "overridden">("all");
+  const [filter, setFilter] = useState<"all" | "followed" | "broke" | "needs_outcome">("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [notesState, setNotesState] = useState<Record<string, { notes: string; lessons: string; saving: boolean; saved: boolean }>>({});
 
@@ -95,7 +99,13 @@ export default function JournalView() {
               map[e.id] = { notes: e.userNotes || "", lessons: e.lessons || "", saving: false, saved: false };
             }
             setNotesState(map);
-            if (data.entries?.length > 0) {
+            // An alert links to /app/journal?trade=<decision id>: open that trade.
+            const linked = new URLSearchParams(window.location.search).get("trade");
+            const target = (data.entries as JournalEntry[] | undefined)?.find((e) => e.id === linked);
+            if (target) {
+              setExpandedId(target.id);
+              requestAnimationFrame(() => document.getElementById(`entry-${target.id}`)?.scrollIntoView({ block: "start" }));
+            } else if (data.entries?.length > 0) {
               setExpandedId(data.entries[0].id);
             }
           }
@@ -149,10 +159,12 @@ export default function JournalView() {
     }
   }
 
+  const broke = (e: JournalEntry) => Boolean(e.override) || e.resolution === "overridden";
+
   const filtered = entries.filter((e) => {
-    if (filter === "approved") return e.result === "approved";
-    if (filter === "denied") return e.result === "denied";
-    if (filter === "overridden") return e.resolution === "overridden" || Boolean(e.override);
+    if (filter === "followed") return !broke(e);
+    if (filter === "broke") return broke(e);
+    if (filter === "needs_outcome") return e.resolution === "placed" && e.trade?.state !== "closed";
     return true;
   });
 
@@ -168,27 +180,54 @@ export default function JournalView() {
             </p>
           </div>
 
+          {/* Summary cards */}
+          <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="rounded-xl border border-line bg-panel p-5 sm:p-6">
+              <div className="text-xs font-semibold uppercase tracking-wider text-muted">Followed your plan</div>
+              <div className="mt-1 text-3xl font-light tracking-tight text-ink">
+                {entries.length > 0 ? Math.round((entries.filter((e) => !broke(e)).length / entries.length) * 100) : 0}%
+              </div>
+              <div className="mt-1 text-xs text-muted">
+                {entries.filter((e) => !broke(e)).length} of {entries.length} decisions
+              </div>
+            </div>
+            <div className="rounded-xl border border-line bg-panel p-5 sm:p-6">
+              <div className="text-xs font-semibold uppercase tracking-wider text-muted">Broke a rule</div>
+              <div className="mt-1 text-3xl font-light tracking-tight text-fail">
+                {entries.filter(broke).length}
+              </div>
+              <div className="mt-1 text-xs text-muted">Overridden decisions</div>
+            </div>
+            <div className="rounded-xl border border-line bg-panel p-5 sm:p-6">
+              <div className="text-xs font-semibold uppercase tracking-wider text-muted">Waiting for an outcome</div>
+              <div className="mt-1 text-3xl font-light tracking-tight text-maybe">
+                {entries.filter((e) => e.resolution === "placed" && e.trade?.state !== "closed").length}
+              </div>
+              <div className="mt-1 text-xs text-muted">Add the result to finish the entry</div>
+            </div>
+          </div>
+
           {/* Filter Pills */}
           <div className="flex flex-wrap gap-1.5 rounded-lg border border-line bg-surface/60 p-1">
             {(
               [
-                { id: "all", label: "All decisions" },
-                { id: "approved", label: "Passed" },
-                { id: "denied", label: "Denied" },
-                { id: "overridden", label: "Overridden" },
+                { id: "all", label: "All", count: entries.length },
+                { id: "followed", label: "Followed plan", count: entries.filter((e) => !broke(e)).length },
+                { id: "broke", label: "Broke a rule", count: entries.filter(broke).length },
+                { id: "needs_outcome", label: "Needs outcome", count: entries.filter((e) => e.resolution === "placed" && e.trade?.state !== "closed").length },
               ] as const
             ).map((tab) => (
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setFilter(tab.id)}
+                onClick={() => setFilter(tab.id as "all" | "followed" | "broke" | "needs_outcome")}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
                   filter === tab.id
                     ? "bg-panel text-ink shadow-sm ring-1 ring-line"
                     : "text-muted hover:text-ink"
                 }`}
               >
-                {tab.label}
+                {tab.label} {tab.count > 0 ? <span className="ml-1">{tab.count}</span> : null}
               </button>
             ))}
           </div>
@@ -247,6 +286,7 @@ export default function JournalView() {
               return (
                 <div
                   key={entry.id}
+                  id={`entry-${entry.id}`}
                   className={`card overflow-hidden transition ${
                     isExpanded ? "ring-1 ring-line" : "hover:border-line/80"
                   }`}
@@ -316,6 +356,18 @@ export default function JournalView() {
                         <span className="rounded-full bg-pass-bg px-2 py-0.5 text-xs font-medium text-pass">
                           Placed
                         </span>
+                      )}
+                      {/* Outcome column: only for placed trades */}
+                      {entry.resolution === "placed" && (
+                        <div>
+                          {entry.trade?.state === "hit" && (
+                            <span className="flex items-center gap-1.5 rounded-full bg-warn-bg px-2.5 py-1 text-xs font-medium text-maybe">
+                              <IconRetry className="h-3.5 w-3.5" />
+                              Confirm outcome
+                            </span>
+                          )}
+                          {entry.trade?.state === "closed" && <OutcomeBadge trade={entry.trade} />}
+                        </div>
                       )}
 
                       <span className="ml-1 text-xs text-muted">
@@ -447,6 +499,17 @@ export default function JournalView() {
                               );
                             })}
                           </div>
+                        </div>
+                      )}
+
+                      {/* Task D5: confirm, close or see the outcome of a placed trade */}
+                      {entry.resolution === "placed" && (
+                        <div className="mb-6">
+                          <TradeOutcome
+                            decisionId={entry.id}
+                            trade={entry.trade}
+                            onChange={(t) => setEntries((prev) => prev.map((x) => (x.id === entry.id ? { ...x, trade: t } : x)))}
+                          />
                         </div>
                       )}
 
