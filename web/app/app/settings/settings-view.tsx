@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import AppFrame from "../../_components/app-frame";
 import Dropdown from "../../_components/dropdown";
+import BillingView from "../plans/billing-view";
+import { billingHref, type BillingPeriod, type BillingPreview } from "../plans/billing-preview";
 import {
   IconBell,
-  IconCheck,
   IconCheckCircle,
   IconCreditCard,
   IconDatabase,
@@ -65,9 +66,25 @@ const MARKETS = [
   { id: "indices", label: "Indices (S&P 500, Nasdaq, DAX...)" },
 ];
 
-export default function SettingsView() {
+export default function SettingsView({
+  showBilling, billingPreview, billingPeriod,
+}: {
+  showBilling: boolean;
+  billingPreview: BillingPreview;
+  billingPeriod: BillingPeriod;
+}) {
   const router = useRouter();
-  const [tab, setTab] = useState<SettingsTab>("profile");
+  const [otherTab, setOtherTab] = useState<Exclude<SettingsTab, "billing">>("profile");
+  const tab = showBilling ? "billing" : otherTab;
+
+  function selectTab(nextTab: SettingsTab) {
+    if (nextTab === "billing") {
+      if (!showBilling) router.push(billingHref(billingPreview, billingPeriod), { scroll: false });
+      return;
+    }
+    setOtherTab(nextTab);
+    if (showBilling) router.push("/app/settings", { scroll: false });
+  }
 
   // Profile Form State
   const [email, setEmail] = useState("");
@@ -143,7 +160,10 @@ export default function SettingsView() {
             const loadedTz = data.user.timezone || "UTC";
             const loadedMarkets = data.user.preferredMarkets || [];
             const loadedAvatar = data.user.avatarUrl || null;
-            const loadedTheme: Theme = data.user.theme ? (data.user.theme as Theme) : getStoredTheme();
+            const { pathname, search } = window.location;
+            const isSettingsProfile = pathname === "/app/settings" &&
+              new URLSearchParams(search).get("tab") !== "billing";
+            const loadedTheme: Theme = isSettingsProfile ? data.user.theme ?? getStoredTheme() : getStoredTheme();
 
             setEmail(data.user.email || "");
             setIsGoogle(Boolean(data.user.isGoogle));
@@ -152,7 +172,7 @@ export default function SettingsView() {
             setPreferredMarkets(loadedMarkets);
             setAvatarUrl(loadedAvatar);
             setTheme(loadedTheme);
-            applyTheme(loadedTheme);
+            if (isSettingsProfile) applyTheme(loadedTheme);
 
             setInitialProfile({
               displayName: loadedName,
@@ -376,10 +396,10 @@ export default function SettingsView() {
 
   return (
     <AppFrame active="settings" title="Settings">
-      <div className="mx-auto w-full max-w-[1040px] px-4 py-8 sm:px-6">
+      <div className={`mx-auto w-full px-4 py-8 sm:px-6 ${showBilling ? "max-w-[1180px] xl:px-10" : "max-w-[1040px]"}`}>
         {/* Page Header (Figma 76 / 79 / 87) */}
-        <header className="mb-7">
-          <h2 className="text-2xl font-semibold tracking-tight text-ink">Settings</h2>
+        <header className={showBilling ? "mb-5" : "mb-7"}>
+          <h2 className={`font-semibold tracking-tight text-ink ${showBilling ? "text-[28px]" : "text-2xl"}`}>Settings</h2>
           <p className="mt-1 text-sm text-muted">
             Manage your account, security and how Edge contacts you.
           </p>
@@ -389,7 +409,7 @@ export default function SettingsView() {
           {/* Left Navigation Tabs */}
           <nav
             aria-label="Settings sections"
-            className="flex gap-1 overflow-x-auto pb-2 scrollbar-none lg:flex-col lg:overflow-visible lg:pb-0"
+            className={`flex gap-1 pb-2 lg:flex-col lg:pb-0 ${showBilling ? "flex-wrap" : "overflow-x-auto scrollbar-none lg:overflow-visible"}`}
           >
             {TABS.map((t) => {
               const active = tab === t.id;
@@ -397,7 +417,7 @@ export default function SettingsView() {
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => setTab(t.id)}
+                  onClick={() => selectTab(t.id)}
                   aria-current={active ? "page" : undefined}
                   className={`flex shrink-0 cursor-pointer items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm transition ${
                     active
@@ -874,56 +894,8 @@ export default function SettingsView() {
               </section>
             )}
 
-            {/* Tab 4: Plan and billing */}
             {tab === "billing" && (
-              <section className="card p-6 sm:p-8">
-                <h3 className="text-base font-semibold text-ink">Plan and billing</h3>
-                <p className="mt-1 text-xs text-muted">
-                  Current membership plan and feature access.
-                </p>
-
-                <div className="mt-6 rounded-xl border border-accent/30 bg-card-a p-5">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="tag tag-pass">Active Plan</span>
-                      <h4 className="mt-2 text-base font-medium text-ink">Edge Preview / Core Demo</h4>
-                    </div>
-                    <div className="text-right">
-                      <span className="text-2xl font-light text-ink">$0</span>
-                      <span className="text-xs text-muted"> / month</span>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 border-t border-line pt-4 text-xs text-ink/80">
-                    <div className="font-medium text-ink">Included in this preview:</div>
-                    <ul className="mt-2 space-y-1.5 text-muted">
-                      <li className="flex items-center gap-2">
-                        <IconCheck className="h-3.5 w-3.5 text-pass" />
-                        <span>Unlimited AI trading plan to checklist generation</span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <IconCheck className="h-3.5 w-3.5 text-pass" />
-                        <span>Up to 6 evidence images per rule</span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <IconCheck className="h-3.5 w-3.5 text-pass" />
-                        <span>Live multi-timeframe trade workspace & pre-trade gate</span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <IconCheck className="h-3.5 w-3.5 text-pass" />
-                        <span>Discipline journal & override recording</span>
-                      </li>
-                    </ul>
-                  </div>
-                </div>
-
-                <div className="mt-5 rounded-xl border border-line bg-panel p-4 text-xs text-muted">
-                  <p>
-                    <strong>Note on Billing:</strong> Paid membership tiers and payment processing will be added here
-                    once billing is enabled.
-                  </p>
-                </div>
-              </section>
+              <BillingView key={billingPreview} preview={billingPreview} period={billingPeriod} />
             )}
 
             {/* Tab 5: Data and privacy (Figma 79) */}
