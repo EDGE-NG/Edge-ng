@@ -79,7 +79,6 @@ describe("firstReading", () => {
 
 describe("draftChanged", () => {
   const row = (item_key: string, title: string, over: Partial<Parameters<typeof draftChanged>[0][number]> = {}) => ({
-    item_key,
     category: "entry" as const,
     title,
     severity: "hard_gate",
@@ -91,6 +90,9 @@ describe("draftChanged", () => {
 
   it("ignores the copy approval starts as the next draft", () => {
     expect(draftChanged(active, active.map((r) => ({ ...r })))).toBe(false);
+  });
+  it("matches the chat: the same rules under new keys are not a change", () => {
+    expect(draftChanged(active, [row("t2", "4H trend is up"), row("e2", "Price pulls back to the 20 EMA")])).toBe(false);
   });
   it("counts a reworded, retagged, added, removed or reordered rule", () => {
     expect(draftChanged(active, [active[0], row("ema", "Price touches the 20 EMA")])).toBe(true);

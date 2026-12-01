@@ -313,7 +313,8 @@ export async function loadItems(versionId: string, conn: Db = db): Promise<Rule[
   return rows.map(rowToRule);
 }
 
-function fingerprint(items: Rule[]): string {
+/** What makes two versions' rules the same (also used by the Checklist page's drafts count). */
+export function fingerprint(items: Rule[]): string {
   return JSON.stringify(
     items.map((r) => [r.category, r.text, r.hard_gate, r.assessability, r.required_timeframe])
   );

@@ -10,7 +10,7 @@
  * trader confirmed on an example (PR-EV-3).
  */
 import { db } from "./db";
-import type { Category, Rule } from "./edge-builder";
+import { fingerprint, type Category, type Rule } from "./edge-builder";
 import { SESSIONS, sessionsInRule } from "./sessions";
 import { parseRiskParams, ruleMode, type RuleMode } from "./workspace";
 
@@ -105,18 +105,25 @@ export function buildRuleViews(rules: Rule[], examples: ExampleCount[], cards: M
   });
 }
 
-/** What makes two versions' rules the same, for spotting real drafts. */
-type RuleShape = Pick<ItemRow, "item_key" | "category" | "title" | "severity" | "assessability" | "required_timeframe">;
+type RuleShape = Pick<ItemRow, "category" | "title" | "severity" | "assessability" | "required_timeframe">;
+const asRules = (rows: RuleShape[]): Rule[] =>
+  rows.map((r) => ({
+    category: r.category,
+    text: r.title,
+    hard_gate: r.severity === "hard_gate",
+    assessability: r.assessability,
+    required_timeframe: r.required_timeframe,
+    source_span: null,
+  }));
 
 /**
  * Approving a version starts the next draft as an exact copy of it (lib/edge-builder.ts
- * approveVersion), so a draft only counts as waiting once its rules differ from the
- * active version's: added, removed, reworded, reordered or retagged.
+ * approveDraft), so a draft only counts as waiting once its rules differ from the active
+ * version's: added, removed, reworded, reordered or retagged. Same test as the chat's
+ * "unapproved changes" (fingerprint), so the two never disagree.
  */
 export function draftChanged(active: RuleShape[], draft: RuleShape[]): boolean {
-  const sig = (rows: RuleShape[]) =>
-    JSON.stringify(rows.map((r) => [r.item_key, r.category, r.title, r.severity, r.assessability, r.required_timeframe ?? null]));
-  return sig(active) !== sig(draft);
+  return fingerprint(asRules(active)) !== fingerprint(asRules(draft));
 }
 
 /* ------------------------------------------------------------- loading --- */
