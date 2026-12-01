@@ -136,7 +136,7 @@ const asRules = (rows: RuleShape[]): Rule[] =>
   rows.map((r) => ({
     category: r.category,
     text: r.title,
-    hard_gate: r.severity === "hard_gate",
+    hard_gate: true, // every rule is a hard gate
     assessability: r.assessability,
     required_timeframe: r.required_timeframe,
     source_span: null,
@@ -253,7 +253,7 @@ async function loadOne(
     item_key: r.item_key,
     category: r.category,
     text: r.title,
-    hard_gate: r.severity === "hard_gate",
+    hard_gate: true, // every rule is a hard gate
     assessability: r.assessability,
     required_timeframe: r.required_timeframe,
     source_span: r.source_span,

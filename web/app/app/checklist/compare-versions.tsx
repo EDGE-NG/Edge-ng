@@ -4,7 +4,8 @@
  * Compare versions and approve (Task D3, Figma 47 and 48; PR-CL-3).
  *
  * The active version and the open draft side by side, rule by rule, grouped
- * like the checklist: Same, Changed, Added or Not in this version. Each change
+ * like the checklist: Same, Changed, Added or Not in this version. Every rule
+ * is a hard gate, so only the wording is compared. Each change
  * is said in words with an icon, never by colour alone. Approving goes through
  * the chat's approve endpoint (POST /api/chats/[id]/approve), the trader's
  * explicit action: the draft becomes the active, locked version and the old
@@ -26,12 +27,8 @@ interface Row {
   category: Category;
   before: string | null;
   after: string | null;
-  /** "Hard gate → Preference", when only the tag changed or as well as the words. */
-  tagChange: string | null;
   change: Change;
 }
-
-const tag = (hard: boolean) => (hard ? "Hard gate" : "Preference");
 
 /** One row per rule, in draft order, with removed rules where they used to be grouped. */
 export function compareRows(draft: DraftView): Row[] {
@@ -40,11 +37,10 @@ export function compareRows(draft: DraftView): Row[] {
     category: r.category,
     before: r.before?.text ?? null,
     after: r.text,
-    tagChange: r.before && r.before.hardGate !== r.hardGate ? `${tag(r.before.hardGate)} → ${tag(r.hardGate)}` : null,
     change: r.change === "new" ? "added" : r.change,
   }));
   for (const r of draft.removed) {
-    rows.push({ key: r.itemKey, category: r.category, before: r.text, after: null, tagChange: null, change: "removed" });
+    rows.push({ key: r.itemKey, category: r.category, before: r.text, after: null, change: "removed" });
   }
   return rows;
 }
@@ -139,7 +135,6 @@ export function CompareVersions({
                   <p>
                     <span className="block text-xs text-muted">Draft version {draft.versionNumber}</span>
                     {r.after == null ? <span className="text-muted">Not in this version</span> : <span className="font-medium">{r.after}</span>}
-                    {r.tagChange && <span className="mt-1 block text-xs text-muted">{r.tagChange}</span>}
                   </p>
                 </>
               )}
@@ -184,7 +179,6 @@ export function CompareVersions({
                     ) : (
                       <span className="font-medium">{r.after}</span>
                     )}
-                    {r.tagChange && <span className="mt-1 block text-xs text-muted">{r.tagChange}</span>}
                   </td>
                   <td className="px-5 py-3.5">
                     <ChangeTag change={r.change} />
@@ -217,8 +211,8 @@ function ApproveDialog({
 }) {
   const [read, setRead] = useState(false);
   const [busy, setBusy] = useState(false);
-  const hard = draft.rules.filter((r) => r.hardGate).length;
   const needExamples = draft.rules.filter((r) => !r.ready).length;
+  const ready = draft.rules.length - needExamples;
 
   async function approve() {
     if (!read) return;
@@ -251,12 +245,11 @@ function ApproveDialog({
       <p className="text-sm text-ink/80">
         Edge will use it for every new check. Version {list.active?.versionNumber} moves to your version history.
       </p>
-      <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
+      <dl className="mt-4 grid grid-cols-2 gap-2 text-center">
         {(
           [
-            ["Rules", draft.rules.length],
-            [hard === 1 ? "Hard gate" : "Hard gates", hard],
-            [draft.rules.length - hard === 1 ? "Preference" : "Preferences", draft.rules.length - hard],
+            [draft.rules.length === 1 ? "Rule, checked before every trade" : "Rules, checked before every trade", draft.rules.length],
+            ["Ready now", ready],
           ] as const
         ).map(([label, n]) => (
           <div key={label} className="rounded-xl border border-line bg-panel px-2 py-3">

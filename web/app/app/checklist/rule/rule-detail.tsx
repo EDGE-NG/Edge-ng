@@ -3,11 +3,11 @@
 /**
  * Rule detail (Task D4, Figma 43 and 44; PRD 4.2, 4.3, PR-EV-1, PR-EV-3, REQ-LLM-3).
  *
- * One rule of the active version: the trader's own words it came from, whether
- * it is a Hard gate or a Preference (locked in this version; changing it is an
- * edit as a new version), and, for rules Edge reads on the chart, its 1 to 6
- * examples with how Edge reads each one, Confirm reading and Edit, a Coverage
- * checklist, and Add example.
+ * One rule of the active version: the trader's own words it came from (the
+ * rule text is locked in this version; changing it is an edit as a new
+ * version) and, for rules Edge reads on the chart, its 1 to 6 examples with
+ * how Edge reads each one, Confirm reading and Edit, a Coverage checklist, and
+ * Add example. Every rule is a hard gate, so no tag is shown.
  *
  * Uses the existing APIs only: /api/checklists (the rule, its mode and the
  * trader's words) and /api/evidence (examples: upload, Edge's reading,
@@ -135,22 +135,7 @@ export default function RuleDetail() {
                 )}
 
                 <div className="mt-5">
-                  <p id="rule-kind" className="text-xs text-muted">
-                    This rule is a
-                  </p>
-                  <div role="group" aria-labelledby="rule-kind" className="mt-1.5 inline-grid grid-cols-2 rounded-full border border-line bg-panel p-1">
-                    {([true, false] as const).map((hard) => (
-                      <span
-                        key={String(hard)}
-                        aria-current={rule.hardGate === hard ? "true" : undefined}
-                        className={`rounded-full px-3.5 py-1.5 text-center text-xs font-medium ${rule.hardGate === hard ? "bg-surface text-ink shadow-[0_1px_0_var(--color-line)]" : "text-muted"}`}
-                      >
-                        {rule.hardGate === hard && <IconCheck className="mr-1 inline h-3 w-3" />}
-                        {hard ? "Hard gate" : "Preference"}
-                      </span>
-                    ))}
-                  </div>
-                  <p className="mt-2 text-sm text-ink/70">
+                  <p className="text-sm text-ink/70">
                     Rule text is locked in version {version}.{" "}
                     <Link href={`/app/checklist?id=${list.id}&edit=1`} className="text-accent hover:underline">
                       Edit as new version

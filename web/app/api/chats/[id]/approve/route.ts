@@ -26,13 +26,12 @@ export async function POST(_req: Request, { params }: Params) {
 
   try {
     const { approvedVersionNumber } = await approveDraft(draft.edgeId, draft.versionId);
-    const hard = draft.items.filter((r) => r.hard_gate).length;
     await addMessage(chat, {
       role: "edge",
       kind: "text",
       content:
         `Approved. "${draft.edgeName}" v${approvedVersionNumber} is now your active checklist: ` +
-        `${draft.items.length} rule${draft.items.length === 1 ? "" : "s"}, ${hard} hard gate${hard === 1 ? "" : "s"}. ` +
+        `${draft.items.length} rule${draft.items.length === 1 ? "" : "s"}, each one checked before every trade. ` +
         `Next, show me what each rule looks like on a chart: add 1 to 6 example images per rule so I can check it at the gate.`,
     });
   } catch (err) {

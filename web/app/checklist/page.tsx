@@ -369,8 +369,7 @@ export default function ChecklistPage() {
                         )}
                       </div>
                       <p className="mt-3 text-sm text-ink/75">
-                        {c.rule_count ?? 0} rule{c.rule_count === 1 ? "" : "s"} · {c.hard_count ?? 0} hard gate
-                        {c.hard_count === 1 ? "" : "s"}
+                        {c.rule_count ?? 0} rule{c.rule_count === 1 ? "" : "s"}
                       </p>
                       <p className="mt-1 text-xs text-muted">
                         Updated {new Date(c.updated_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
@@ -539,7 +538,7 @@ export default function ChecklistPage() {
                       ref={composer}
                       onSend={(t, v) => send(t, v)}
                       disabled={busy}
-                      placeholder={view?.draft ? "Answer a question, or ask for a change (e.g. “make rule 2 a hard gate”)" : "Describe your trading plan…"}
+                      placeholder={view?.draft ? "Answer a question, or ask for a change (e.g. “change rule 2 to the 4H chart”)" : "Describe your trading plan…"}
                     />
                     <p className="mt-2 text-center text-xs text-ink/60">
                       Edge turns your words into rules. It never predicts markets or gives signals.
