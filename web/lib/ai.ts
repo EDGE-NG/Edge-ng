@@ -101,6 +101,9 @@ const PROVIDERS: ProviderConfig[] = [
     url: "https://openrouter.ai/api/v1/chat/completions",
     key: process.env.OPENROUTER_API_KEY,
     textModel: process.env.OPENROUTER_MODEL || "meta-llama/llama-3.3-70b-instruct",
+    // Stays on 2.5 Flash on purpose: Google's "no longer available to new users"
+    // block is on new Google API keys, not on OpenRouter, and 2.5 Flash answers
+    // faster than 3.8 (it's only the fallback). Not set up on the live site yet.
     visionModel: process.env.OPENROUTER_VISION_MODEL || "google/gemini-2.5-flash",
   },
 ];
@@ -124,7 +127,27 @@ export interface AIOptions {
   feature?: string;
   /** Version of the prompt and output schema used, recorded on every run. */
   promptVersion?: string;
+  /** Time limit for each provider attempt. */
   timeoutMs?: number;
+  /**
+   * Overall end time (epoch ms) shared by every attempt of this call and, via
+   * chatJson, its retries. Each attempt gets the smaller of timeoutMs and the
+   * time left; no attempt starts after it. Lets a route finish with its own
+   * error before the platform's maxDuration cuts it off.
+   */
+  deadline?: number;
+  /** Use a different model for this call, per provider name (e.g. { google: "..." }). */
+  models?: Partial<Record<string, string>>;
+}
+
+/** Below this much time left, a new attempt isn't worth starting. */
+export const MIN_ATTEMPT_MS = 2_000;
+
+/** Time limit for the next attempt, or 0 if the deadline leaves too little. */
+export function attemptTimeout(timeoutMs: number, deadline: number | undefined, now = Date.now()): number {
+  if (deadline === undefined) return timeoutMs;
+  const left = deadline - now;
+  return left < MIN_ATTEMPT_MS ? 0 : Math.min(timeoutMs, left);
 }
 
 function hasVision(messages: ChatMessage[]): boolean {
@@ -152,7 +175,12 @@ export async function chat(messages: ChatMessage[], opts: AIOptions = {}): Promi
   };
   const errors: string[] = [];
   for (const p of candidates) {
-    const model = vision ? p.visionModel : p.textModel;
+    const model = opts.models?.[p.name] || (vision ? p.visionModel : p.textModel);
+    const limitMs = attemptTimeout(timeoutMs, opts.deadline);
+    if (limitMs === 0) {
+      errors.push(`${p.name}(${model}): not tried, out of time`);
+      break;
+    }
     const started = Date.now();
     try {
       const res = await fetch(p.url, {
@@ -170,7 +198,7 @@ export async function chat(messages: ChatMessage[], opts: AIOptions = {}): Promi
           max_tokens: vision ? p.visionMaxTokens ?? 1024 : 4096,
           ...p.extraBody,
         }),
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: AbortSignal.timeout(limitMs),
       });
       if (!res.ok) {
         const body = await res.text();
@@ -190,7 +218,7 @@ export async function chat(messages: ChatMessage[], opts: AIOptions = {}): Promi
       return { text, provider: p.name, model, runId };
     } catch (err) {
       const timedOut = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
-      const msg = timedOut ? `timed out after ${timeoutMs} ms` : err instanceof Error ? err.message : String(err);
+      const msg = timedOut ? `timed out after ${limitMs} ms` : err instanceof Error ? err.message : String(err);
       await recordRun({
         ...run,
         provider: p.name,

@@ -3,7 +3,8 @@ import { getUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { activeRules, getImage, readFile, readImage, rebuildRuleCard, toImage } from "@/lib/evidence";
 
-// Re-reading an image can take up to 45 s per AI provider (lib/evidence.ts).
+// Re-reading an image shares one deadline, IMAGE_READ_DEADLINE_MS (100 s,
+// lib/evidence.ts), under this limit, so it ends in our own error, not a 504.
 export const maxDuration = 120;
 
 interface Params {

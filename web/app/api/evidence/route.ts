@@ -22,8 +22,9 @@ import {
   toImage,
 } from "@/lib/evidence";
 
-// Reading an image can take up to IMAGE_INTERPRET_TIMEOUT_MS (45 s) per AI
-// provider, and a second provider may be tried after the first fails.
+// Reading an image (every provider attempt and retry) shares one deadline,
+// IMAGE_READ_DEADLINE_MS (100 s, lib/evidence.ts), which stays under this
+// limit, so a slow read ends in our own error below, not a raw 504.
 export const maxDuration = 120;
 
 /**
