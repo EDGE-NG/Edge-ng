@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import AppFrame from "../../_components/app-frame";
 import Dropdown from "../../_components/dropdown";
+import BillingView from "../plans/billing-view";
+import { billingHref, type BillingPeriod, type BillingPreview } from "../plans/billing-preview";
 import {
   IconBell,
   IconCheck,
@@ -21,7 +23,7 @@ import {
   IconUser,
   IconX,
 } from "../../_components/icons";
-import { ChangePasswordModal, ConfirmItIsYouModal } from "./security-modals";
+import { ChangeEmailModal, ChangePasswordModal, ConfirmItIsYouModal } from "./security-modals";
 import { toast } from "../../_components/toaster";
 import { applyTheme, getStoredTheme, type Theme } from "../../_components/theme-toggle";
 import {
@@ -65,9 +67,27 @@ const MARKETS = [
   { id: "indices", label: "Indices (S&P 500, Nasdaq, DAX...)" },
 ];
 
-export default function SettingsView() {
+export default function SettingsView({
+  showBilling, billingPreviewOn, billingPreview, billingPeriod,
+}: {
+  showBilling: boolean;
+  billingPreviewOn: boolean;
+  billingPreview: BillingPreview;
+  billingPeriod: BillingPeriod;
+}) {
   const router = useRouter();
-  const [tab, setTab] = useState<SettingsTab>("profile");
+  const [otherTab, setOtherTab] = useState<Exclude<SettingsTab, "billing">>("profile");
+  const tab = showBilling ? "billing" : otherTab;
+  const showingBillingPreview = showBilling && billingPreviewOn;
+
+  function selectTab(nextTab: SettingsTab) {
+    if (nextTab === "billing") {
+      if (!showBilling) router.push(billingHref(billingPreview, billingPeriod), { scroll: false });
+      return;
+    }
+    setOtherTab(nextTab);
+    if (showBilling) router.push("/app/settings", { scroll: false });
+  }
 
   // Profile Form State
   const [email, setEmail] = useState("");
@@ -111,6 +131,9 @@ export default function SettingsView() {
   const [showChangePwModal, setShowChangePwModal] = useState(false);
   const [verifiedPassword, setVerifiedPassword] = useState("");
   const [passwordChangedBanner, setPasswordChangedBanner] = useState(false);
+
+  // Change Email Flow State (Task M7: Figma 81)
+  const [showChangeEmailModal, setShowChangeEmailModal] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -376,10 +399,10 @@ export default function SettingsView() {
 
   return (
     <AppFrame active="settings" title="Settings">
-      <div className="mx-auto w-full max-w-[1040px] px-4 py-8 sm:px-6">
+      <div className={`mx-auto w-full px-4 py-8 sm:px-6 ${showingBillingPreview ? "max-w-[1180px] xl:px-10" : "max-w-[1040px]"}`}>
         {/* Page Header (Figma 76 / 79 / 87) */}
-        <header className="mb-7">
-          <h2 className="text-2xl font-semibold tracking-tight text-ink">Settings</h2>
+        <header className={showingBillingPreview ? "mb-5" : "mb-7"}>
+          <h2 className={`font-semibold tracking-tight text-ink ${showingBillingPreview ? "text-[28px]" : "text-2xl"}`}>Settings</h2>
           <p className="mt-1 text-sm text-muted">
             Manage your account, security and how Edge contacts you.
           </p>
@@ -389,7 +412,7 @@ export default function SettingsView() {
           {/* Left Navigation Tabs */}
           <nav
             aria-label="Settings sections"
-            className="flex gap-1 overflow-x-auto pb-2 scrollbar-none lg:flex-col lg:overflow-visible lg:pb-0"
+            className={`flex gap-1 pb-2 lg:flex-col lg:pb-0 ${showingBillingPreview ? "flex-wrap" : "overflow-x-auto scrollbar-none lg:overflow-visible"}`}
           >
             {TABS.map((t) => {
               const active = tab === t.id;
@@ -397,7 +420,7 @@ export default function SettingsView() {
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => setTab(t.id)}
+                  onClick={() => selectTab(t.id)}
                   aria-current={active ? "page" : undefined}
                   className={`flex shrink-0 cursor-pointer items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm transition ${
                     active
@@ -497,9 +520,13 @@ export default function SettingsView() {
                             <label htmlFor="profile-email" className="block text-xs font-medium text-ink">
                               Email
                             </label>
-                            <span className="text-[11px] font-medium text-muted" title="Email change coming in M7">
-                              Verified
-                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setShowChangeEmailModal(true)}
+                              className="cursor-pointer text-[11px] font-medium text-[#0f824e] hover:underline dark:text-accent"
+                            >
+                              Change
+                            </button>
                           </div>
                           <div className="mt-1.5 flex h-10 items-center justify-between rounded-xl border border-line bg-panel/60 px-3">
                             <input
@@ -874,8 +901,9 @@ export default function SettingsView() {
               </section>
             )}
 
-            {/* Tab 4: Plan and billing */}
-            {tab === "billing" && (
+            {tab === "billing" && (billingPreviewOn ? (
+              <BillingView key={billingPreview} preview={billingPreview} period={billingPeriod} />
+            ) : (
               <section className="card p-6 sm:p-8">
                 <h3 className="text-base font-semibold text-ink">Plan and billing</h3>
                 <p className="mt-1 text-xs text-muted">
@@ -924,7 +952,7 @@ export default function SettingsView() {
                   </p>
                 </div>
               </section>
-            )}
+            ))}
 
             {/* Tab 5: Data and privacy (Figma 79) */}
             {tab === "privacy" && (
@@ -1078,6 +1106,21 @@ export default function SettingsView() {
               setVerifiedPassword("");
               setPasswordChangedBanner(true);
               setSessions((prev) => prev.filter((item) => item.isCurrent));
+            }}
+          />
+        )}
+
+        {/* Change Email Modal (Figma 81) */}
+        {showChangeEmailModal && (
+          <ChangeEmailModal
+            currentEmail={email}
+            isGoogle={isGoogle}
+            onClose={() => setShowChangeEmailModal(false)}
+            onChanged={(updatedEmail) => {
+              setEmail(updatedEmail);
+              setShowChangeEmailModal(false);
+              toast.success("Your email address has been updated.");
+              router.refresh();
             }}
           />
         )}
