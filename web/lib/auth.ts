@@ -26,9 +26,11 @@ export interface User {
 
 /**
  * The signed-in user for this request, or null. Checks the session with
- * Supabase Auth (not just the cookie), then reads the profile.
+ * Supabase Auth (not just the cookie), enforces MFA assurance level (aal2 when
+ * a verified factor is enrolled, unless allowPendingMfa is true), then reads
+ * the profile.
  */
-export async function getUser(): Promise<User | null> {
+export async function getUser(options?: { allowPendingMfa?: boolean }): Promise<User | null> {
   // Reading cookies is left outside the try: during `next build` it rejects on
   // purpose to mark the route as dynamic, and that signal must not be swallowed.
   const supabase = await authClient();
@@ -41,6 +43,19 @@ export async function getUser(): Promise<User | null> {
     return null;
   }
   if (!authUser) return null;
+
+  if (!options?.allowPendingMfa) {
+    try {
+      const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aal?.nextLevel === "aal2" && aal?.currentLevel === "aal1") {
+        return null;
+      }
+    } catch (err) {
+      console.error("[auth] MFA assurance check failed:", err);
+      return null;
+    }
+  }
+
   const p = await db.one<{ display_name: string | null; timezone: string; created_at: string; settings: unknown }>(
     "SELECT display_name, timezone, created_at, settings FROM profiles WHERE user_id = ?",
     authUser.id
