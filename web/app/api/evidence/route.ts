@@ -22,6 +22,10 @@ import {
   toImage,
 } from "@/lib/evidence";
 
+// Reading an image can take up to IMAGE_INTERPRET_TIMEOUT_MS (45 s) per AI
+// provider, and a second provider may be tried after the first fails.
+export const maxDuration = 120;
+
 /**
  * GET -> the trader's approved checklists with each rule's evidence:
  * images, coverage, and whether the rule can be enforced at the gate

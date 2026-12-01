@@ -3,6 +3,9 @@ import { getUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { activeRules, getImage, readFile, readImage, rebuildRuleCard, toImage } from "@/lib/evidence";
 
+// Re-reading an image can take up to 45 s per AI provider (lib/evidence.ts).
+export const maxDuration = 120;
+
 interface Params {
   params: Promise<{ id: string }>;
 }

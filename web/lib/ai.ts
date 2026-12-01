@@ -88,9 +88,11 @@ const PROVIDERS: ProviderConfig[] = [
     name: "google",
     url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
     key: process.env.GEMINI_API_KEY,
-    textModel: process.env.GEMINI_MODEL || "gemini-2.5-flash",
-    visionModel: process.env.GEMINI_VISION_MODEL || "gemini-2.5-flash",
-    // keep Gemini 2.5's built-in thinking short, so the answer fits and comes back fast
+    // gemini-2.5-flash is closed to new API keys ("no longer available to new
+    // users"), so the default is the model Google points to instead.
+    textModel: process.env.GEMINI_MODEL || "gemini-3.8-flash",
+    visionModel: process.env.GEMINI_VISION_MODEL || "gemini-3.8-flash",
+    // keep Gemini's built-in thinking short, so the answer fits and comes back fast
     extraBody: { reasoning_effort: "low" },
     visionMaxTokens: 4096,
   },
