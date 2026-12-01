@@ -32,6 +32,26 @@ export interface RuleView {
   reads: string;
 }
 
+/** A draft rule compared with the active version (Figma 46: Changed / New). */
+export interface DraftRuleView {
+  id: string;
+  itemKey: string;
+  category: Category;
+  text: string;
+  hardGate: boolean;
+  change: "same" | "changed" | "new";
+}
+
+/** The open draft, as the Checklist page edits it (Task D2, Figma 45 and 46). */
+export interface DraftView {
+  versionId: string;
+  versionNumber: number;
+  rules: DraftRuleView[];
+  /** Rules in the active version that the draft no longer has. */
+  removed: { itemKey: string; text: string }[];
+  counts: { changed: number; added: number; removed: number };
+}
+
 export interface ChecklistView {
   id: string;
   name: string;
@@ -42,6 +62,8 @@ export interface ChecklistView {
   chatId: string | null;
   rules: RuleView[];
   readiness: { ready: number; total: number };
+  /** The newest open draft, changed or not (approval always starts one). */
+  draft: DraftView | null;
 }
 
 export interface ExampleCount {
@@ -126,9 +148,43 @@ export function draftChanged(active: RuleShape[], draft: RuleShape[]): boolean {
   return fingerprint(asRules(active)) !== fingerprint(asRules(draft));
 }
 
+const sameRule = (a: Rule, b: Rule) => fingerprint([a]) === fingerprint([b]);
+
+/**
+ * Compare a draft with the active version rule by rule. Rules keep their key
+ * across versions (lib/edge-builder.ts carryKeys), so a key the active version
+ * has is Changed or unchanged, and a key it lacks is New.
+ */
+export function compareDraft(active: Rule[], draft: (Rule & { id: string })[]): Pick<DraftView, "rules" | "removed" | "counts"> {
+  const byKey = new Map(active.map((r) => [r.item_key, r]));
+  const rules: DraftRuleView[] = draft.map((r) => {
+    const before = r.item_key ? byKey.get(r.item_key) : undefined;
+    return {
+      id: r.id,
+      itemKey: r.item_key ?? r.id,
+      category: r.category,
+      text: r.text,
+      hardGate: r.hard_gate,
+      change: !before ? "new" : sameRule(before, r) ? "same" : "changed",
+    };
+  });
+  const kept = new Set(draft.map((r) => r.item_key));
+  const removed = active.filter((r) => !kept.has(r.item_key)).map((r) => ({ itemKey: r.item_key ?? r.text, text: r.text }));
+  return {
+    rules,
+    removed,
+    counts: {
+      changed: rules.filter((r) => r.change === "changed").length,
+      added: rules.filter((r) => r.change === "new").length,
+      removed: removed.length,
+    },
+  };
+}
+
 /* ------------------------------------------------------------- loading --- */
 
 interface ItemRow {
+  id: string;
   item_key: string;
   category: Category;
   title: string;
@@ -146,7 +202,7 @@ async function loadOne(
   const newer = drafts.filter((d) => d.checklist_id === c.id && (c.version_number == null || d.version_number > c.version_number));
   const itemsOf = (versionId: string) =>
     db.all<ItemRow>(
-      `SELECT item_key, category, title, severity, assessability, required_timeframe, source_span
+      `SELECT id, item_key, category, title, severity, assessability, required_timeframe, source_span
        FROM checklist_items WHERE version_id = ? AND user_id = ? ORDER BY position`,
       versionId,
       userId
@@ -158,7 +214,7 @@ async function loadOne(
     chatId: c.chat_id,
   };
   const all = newer.map((d) => ({ versionId: d.id, versionNumber: d.version_number }));
-  if (!c.active_version_id) return { ...base, drafts: all, rules: [], readiness: { ready: 0, total: 0 } };
+  if (!c.active_version_id) return { ...base, drafts: all, rules: [], readiness: { ready: 0, total: 0 }, draft: null };
 
   const [items, examples, cards, draftItems] = await Promise.all([
     itemsOf(c.active_version_id),
@@ -179,7 +235,8 @@ async function loadOne(
   const waiting = newer
     .filter((_, i) => draftChanged(items, draftItems[i]))
     .map((d) => ({ versionId: d.id, versionNumber: d.version_number }));
-  const rules: Rule[] = items.map((r) => ({
+  const toRule = (r: ItemRow) => ({
+    id: r.id,
     item_key: r.item_key,
     category: r.category,
     text: r.title,
@@ -187,9 +244,13 @@ async function loadOne(
     assessability: r.assessability,
     required_timeframe: r.required_timeframe,
     source_span: r.source_span,
-  }));
+  });
+  const rules: Rule[] = items.map(toRule);
+  const last = newer.length - 1;
+  const draft: DraftView | null =
+    last >= 0 ? { versionId: newer[last].id, versionNumber: newer[last].version_number, ...compareDraft(rules, draftItems[last].map(toRule)) } : null;
   const views = buildRuleViews(rules, examples, new Map(cards.map((k) => [k.item_key, k.valid_summary])));
-  return { ...base, drafts: waiting, rules: views, readiness: { ready: views.filter((v) => v.ready).length, total: views.length } };
+  return { ...base, drafts: waiting, rules: views, readiness: { ready: views.filter((v) => v.ready).length, total: views.length }, draft };
 }
 
 /** Every checklist the trader has, most recently changed first. */

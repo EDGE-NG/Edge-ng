@@ -12,29 +12,26 @@
  * With no checklist yet: "Write your first checklist" (Figma 42), which
  * opens the chat where the plan becomes a checklist.
  *
- * Editing as a new version (D2), comparing versions (D3) and the rule
- * detail (D4) build on this page; until then they open the chat.
+ * Edit as new version (Task D2, Figma 45 and 46): the approved version stays
+ * locked and active; edits go into the open draft (the next version), shown
+ * here with each rule marked Changed or New. Rules are reworded, retagged or
+ * removed here; new rules are described in the chat, where Edge quotes the
+ * trader's own words (REQ-LLM-3). Comparing versions (D3) and the rule detail
+ * (D4) build on this page; until then Review changes opens the chat, where
+ * the draft is approved.
  */
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import AppFrame from "../../_components/app-frame";
 import Dropdown from "../../_components/dropdown";
-import { IconCheck, IconChecklist, IconPlus } from "../../_components/icons";
+import { IconCheck, IconChecklist, IconPencil, IconPlus } from "../../_components/icons";
+import { toast } from "../../_components/toaster";
 import { EXAMPLES } from "../../checklist/examples";
 import { handleSessionExpired } from "@/lib/client-auth";
 import type { ChecklistView, RuleView } from "@/lib/checklist-view";
-import type { Category } from "@/lib/edge-builder";
+import { ConfirmDialog, DraftEditor } from "./draft-editor";
+import { GROUP_LABEL, GROUP_ORDER, chatHref } from "./shared";
 
-/** Figma 41: Context first, then Entry, Confirmation and Risk. Invalidation and Notes follow when used. */
-const GROUP_ORDER: Category[] = ["context", "entry", "confirmation", "risk", "invalidation", "note"];
-const GROUP_LABEL: Record<Category, string> = {
-  context: "Context",
-  entry: "Entry",
-  confirmation: "Confirmation",
-  risk: "Risk",
-  invalidation: "Invalidation",
-  note: "Notes",
-};
 
 function approvedOn(iso: string | null): string | null {
   if (!iso) return null;
@@ -43,54 +40,86 @@ function approvedOn(iso: string | null): string | null {
   return d.toLocaleDateString(undefined, { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) });
 }
 
-/** Where editing happens today: the checklist's conversation (D2 brings it onto this page). */
-function chatHref(c: ChecklistView): string {
-  return c.chatId ? `/checklist?c=${c.chatId}` : "/checklist?new=1";
+
+async function fetchChecklists(): Promise<{ lists?: ChecklistView[]; error?: string }> {
+  try {
+    const res = await fetch("/api/checklists");
+    if (res.status === 401) {
+      handleSessionExpired();
+      return {};
+    }
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: d.error || "Couldn't load your checklist." };
+    return { lists: (d.checklists ?? []) as ChecklistView[] };
+  } catch {
+    return { error: "Couldn't load your checklist. Check your connection." };
+  }
 }
 
 export default function ChecklistPage() {
   const [lists, setLists] = useState<ChecklistView[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [asking, setAsking] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    (async () => {
-      try {
-        const res = await fetch("/api/checklists");
-        if (res.status === 401) return handleSessionExpired();
-        const d = await res.json().catch(() => ({}));
-        if (!alive) return;
-        if (!res.ok) return setError(d.error || "Couldn't load your checklist.");
-        const all = (d.checklists ?? []) as ChecklistView[];
-        setLists(all);
-        const wanted = new URLSearchParams(window.location.search).get("id");
-        setSelected(all.find((c) => c.id === wanted)?.id ?? all.find((c) => c.active)?.id ?? all[0]?.id ?? null);
-      } catch {
-        if (alive) setError("Couldn't load your checklist. Check your connection.");
-      }
-    })();
+    fetchChecklists().then((r) => {
+      if (!alive) return;
+      if (r.error) return setError(r.error);
+      if (!r.lists) return;
+      const all = r.lists;
+      setLists(all);
+      const q = new URLSearchParams(window.location.search);
+      const wanted = q.get("id");
+      setSelected(all.find((c) => c.id === wanted)?.id ?? all.find((c) => c.active)?.id ?? all[0]?.id ?? null);
+      // ?edit=1: come straight back to editing the draft
+      if (q.get("edit")) setEditing(true);
+    });
     return () => {
       alive = false;
     };
   }, []);
 
+  async function reload() {
+    const r = await fetchChecklists();
+    if (r.error) return void toast.error(r.error);
+    if (r.lists) setLists(r.lists);
+  }
+
   function choose(id: string) {
     setSelected(id);
+    setEditing(false);
     window.history.replaceState(null, "", `/app/checklist?id=${id}`);
   }
 
   const list = lists?.find((c) => c.id === selected) ?? null;
+  const draft = list?.draft ?? null;
+  const pendingChanges = draft ? draft.counts.changed + draft.counts.added + draft.counts.removed : 0;
+  const canEdit = Boolean(list?.active && draft && list.chatId);
+
+  /** Figma 45: ask before the first edit; with changes already waiting, go straight back to them. */
+  function editAsNewVersion() {
+    if (pendingChanges > 0) setEditing(true);
+    else setAsking(true);
+  }
 
   return (
     <AppFrame
       active="checklist"
       title="Checklist"
       actions={
-        list ? (
-          <Link href={chatHref(list)} className="btn btn-sm">
-            Edit as new version
-          </Link>
+        list && !editing ? (
+          canEdit ? (
+            <button type="button" className="btn btn-sm" onClick={editAsNewVersion}>
+              <IconPencil /> Edit as new version
+            </button>
+          ) : (
+            <Link href={chatHref(list, true)} className="btn btn-sm">
+              Edit checklist
+            </Link>
+          )
         ) : undefined
       }
     >
@@ -127,20 +156,59 @@ export default function ChecklistPage() {
               <Link href="/checklist?new=1" className="chip-btn py-1 text-xs">
                 <IconPlus className="h-3.5 w-3.5" /> New checklist
               </Link>
-              {list.drafts.length > 0 && list.active && (
+              {list.drafts.length > 0 && list.active && !editing && (
                 <p className="ml-auto text-sm text-muted">
                   {list.drafts.length === 1 ? "1 draft waiting" : `${list.drafts.length} drafts waiting`}{" "}
-                  <Link href={chatHref(list)} className="text-accent hover:underline">
-                    Open draft
-                  </Link>
+                  {canEdit ? (
+                    <button type="button" onClick={() => setEditing(true)} className="text-accent hover:underline">
+                      Open draft
+                    </button>
+                  ) : (
+                    <Link href={chatHref(list)} className="text-accent hover:underline">
+                      Open draft
+                    </Link>
+                  )}
                 </p>
               )}
             </div>
 
-            {list.active ? <ActiveVersion list={list} /> : <DraftOnly list={list} />}
+            {editing && canEdit && draft ? (
+              <DraftEditor list={list} draft={draft} onChanged={reload} onDone={() => setEditing(false)} />
+            ) : list.active ? (
+              <ActiveVersion list={list} />
+            ) : (
+              <DraftOnly list={list} />
+            )}
           </>
         )}
       </div>
+
+      {asking && list?.active && draft && (
+        <ConfirmDialog
+          title="Create a new version?"
+          onCancel={() => setAsking(false)}
+          cancelText="Not now"
+          confirmText="Start editing"
+          onConfirm={() => {
+            setAsking(false);
+            setEditing(true);
+          }}
+        >
+          <p className="text-sm text-ink/80">
+            Version {list.active.versionNumber} is approved, so it is locked. Your edits go into version {draft.versionNumber}.
+          </p>
+          <ul className="mt-4 grid gap-3 text-sm">
+            <li className="rounded-xl border border-line bg-panel p-3">
+              <b className="font-medium">Version {list.active.versionNumber} stays active</b>
+              <span className="mt-0.5 block text-ink/70">Edge keeps using it until you approve version {draft.versionNumber}.</span>
+            </li>
+            <li className="rounded-xl border border-line bg-panel p-3">
+              <b className="font-medium">Nothing is lost</b>
+              <span className="mt-0.5 block text-ink/70">You can compare both versions before you approve.</span>
+            </li>
+          </ul>
+        </ConfirmDialog>
+      )}
     </AppFrame>
   );
 }
