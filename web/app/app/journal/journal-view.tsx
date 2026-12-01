@@ -91,6 +91,7 @@ export default function JournalView() {
   const [exportFormat, setExportFormat] = useState<"csv" | "pdf">("csv");
   const [includeSnapshots, setIncludeSnapshots] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
+  const exportDialogRef = useRef<HTMLDivElement>(null);
 
   // Close date dropdown on Escape
   useEffect(() => {
@@ -277,6 +278,23 @@ export default function JournalView() {
     return true;
   });
 
+  // Close export dialog on Escape
+  useEffect(() => {
+    if (!exportOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setExportOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [exportOpen]);
+
+  // Move focus into the export dialog when it opens
+  useEffect(() => {
+    if (!exportOpen || !exportDialogRef.current) return;
+    const firstButton = exportDialogRef.current.querySelector("button");
+    firstButton?.focus();
+  }, [exportOpen]);
+
   const activeFilters =
     searchQuery.trim() || dateRange !== "all_time" || customFrom || customTo || filter !== "all";
 
@@ -316,6 +334,24 @@ export default function JournalView() {
       const rows = filtered.map((e) => {
         const date = new Date(e.decidedAt).toISOString().slice(0, 10);
         const outcome = e.trade?.result ?? "";
+        const resolutionLabel = (r: string | null) => {
+          switch (r) {
+            case "accepted_denial": return "Accepted the denial";
+            case "overridden": return "Overrode denial";
+            case "placed": return "Placed";
+            case "cancelled": return "Cancelled";
+            case "expired": return "Expired";
+            default: return r ?? "";
+          }
+        };
+        const resultLabel = (r: string) => {
+          switch (r) {
+            case "approved": return "Approved";
+            case "denied": return "Denied";
+            case "needs_evidence": return "Needs evidence";
+            default: return r;
+          }
+        };
         return [
           date,
           e.instrument,
@@ -325,8 +361,8 @@ export default function JournalView() {
           e.targetPrice ?? "",
           e.riskPct ?? "",
           e.riskReward ?? "",
-          e.result,
-          e.resolution ?? "",
+          resultLabel(e.result),
+          resolutionLabel(e.resolution),
           outcome,
         ];
       });
@@ -929,14 +965,19 @@ export default function JournalView() {
       </div>
 
       {exportOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center" onClick={(e) => {
-          if (e.target === e.currentTarget) setExportOpen(false);
-        }}>
+        <div
+          ref={exportDialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="export-dialog-title"
+          className="fixed inset-0 z-50 flex items-center justify-center" onClick={(e) => {
+            if (e.target === e.currentTarget) setExportOpen(false);
+          }}>
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
           <div className="relative w-full max-w-md mx-4 p-2">
             <div className="rounded-xl border border-line bg-panel p-6 shadow-2xl">
               <div className="flex items-center justify-between mb-4">
-                <h2 className="text-base font-semibold text-ink">Export your journal</h2>
+                <h2 id="export-dialog-title" className="text-base font-semibold text-ink">Export your journal</h2>
                 <button
                   type="button"
                   onClick={() => setExportOpen(false)}
@@ -947,15 +988,17 @@ export default function JournalView() {
                 </button>
               </div>
               <p className="text-sm text-muted mb-6">
-                Download your trades with the rules you met and broke.
+                Download your journal entries as a CSV file.
               </p>
 
               {/* Format */}
               <div className="mb-4">
                 <label className="block text-xs font-medium text-muted mb-2">Format</label>
-                <div className="flex gap-2">
+                <div role="radiogroup" aria-label="Export format" className="flex gap-2">
                   <button
                     type="button"
+                    role="radio"
+                    aria-checked={exportFormat === "csv"}
                     onClick={() => setExportFormat("csv")}
                     className={`flex-1 py-2.5 rounded-lg border border-line text-xs font-medium transition ${
                       exportFormat === "csv"
@@ -967,14 +1010,13 @@ export default function JournalView() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setExportFormat("pdf")}
-                    className={`flex-1 py-2.5 rounded-lg border border-line text-xs font-medium transition ${
-                      exportFormat === "pdf"
-                        ? "bg-accent text-[#021a0c]"
-                        : "bg-surface/50 text-muted hover:border-accent/60"
-                    }`}
+                    role="radio"
+                    aria-checked={exportFormat === "pdf"}
+                    disabled
+                    className="flex-1 py-2.5 rounded-lg border border-line bg-surface/50 text-xs font-medium text-muted opacity-50 cursor-not-allowed"
                   >
                     PDF report
+                    <span className="ml-1 text-[10px]">Coming soon</span>
                   </button>
                 </div>
               </div>
@@ -984,25 +1026,27 @@ export default function JournalView() {
                 <label className="block text-xs font-medium text-muted mb-2">Range</label>
                 <button
                   type="button"
-                  className="w-full flex items-center justify-between rounded-lg border border-line bg-surface/50 px-3 py-2 text-xs text-ink"
+                  disabled
+                  className="w-full flex items-center justify-between rounded-lg border border-line bg-surface/50 text-xs font-medium text-muted opacity-50 cursor-not-allowed px-3 py-2"
                 >
-                  <span>All entries ({filtered.length} trades)</span>
+                  <span>Current view: {filtered.length} decisions</span>
+                  <span className="text-[10px]">Coming soon</span>
                 </button>
               </div>
 
               {/* Include chart snapshots */}
               <div className="mb-6">
                 <div className="flex items-center justify-between">
-                  <label className="flex items-center gap-2 text-xs text-ink cursor-pointer">
+                  <label className="flex items-center gap-2 text-xs text-muted opacity-50 cursor-not-allowed">
                     <input
                       type="checkbox"
+                      disabled
                       checked={includeSnapshots}
-                      onChange={(e) => setIncludeSnapshots(e.target.checked)}
                       className="rounded border border-line text-accent focus:ring-accent"
                     />
                     <span>Include chart snapshots</span>
                   </label>
-                  <span className="text-[10px] text-muted/60">Makes the file larger.</span>
+                  <span className="text-[10px] text-muted/60">Coming soon</span>
                 </div>
               </div>
 
