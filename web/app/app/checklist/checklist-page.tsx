@@ -17,8 +17,10 @@
  * here with each rule marked Changed or New. Rules are reworded, retagged or
  * removed here; new rules are described in the chat, where Edge quotes the
  * trader's own words (REQ-LLM-3). Comparing versions (D3) and the rule detail
- * (D4) build on this page; until then Review changes opens the chat, where
- * the draft is approved.
+ * (D4) build on this page.
+ *
+ * Compare versions (Task D3, Figma 47 and 48): the active version and the
+ * draft side by side, then Approve with an explicit confirmation.
  */
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -29,6 +31,7 @@ import { toast } from "../../_components/toaster";
 import { EXAMPLES } from "../../checklist/examples";
 import { handleSessionExpired } from "@/lib/client-auth";
 import type { ChecklistView, RuleView } from "@/lib/checklist-view";
+import { CompareVersions } from "./compare-versions";
 import { ConfirmDialog, DraftEditor } from "./draft-editor";
 import { GROUP_LABEL, GROUP_ORDER, chatHref } from "./shared";
 
@@ -61,6 +64,7 @@ export default function ChecklistPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
+  const [comparing, setComparing] = useState(false);
   const [asking, setAsking] = useState(false);
 
   useEffect(() => {
@@ -74,8 +78,9 @@ export default function ChecklistPage() {
       const q = new URLSearchParams(window.location.search);
       const wanted = q.get("id");
       setSelected(all.find((c) => c.id === wanted)?.id ?? all.find((c) => c.active)?.id ?? all[0]?.id ?? null);
-      // ?edit=1: come straight back to editing the draft
+      // ?edit=1: come straight back to editing the draft; ?compare=1: to the comparison
       if (q.get("edit")) setEditing(true);
+      if (q.get("compare")) setComparing(true);
     });
     return () => {
       alive = false;
@@ -91,6 +96,7 @@ export default function ChecklistPage() {
   function choose(id: string) {
     setSelected(id);
     setEditing(false);
+    setComparing(false);
     window.history.replaceState(null, "", `/app/checklist?id=${id}`);
   }
 
@@ -110,7 +116,7 @@ export default function ChecklistPage() {
       active="checklist"
       title="Checklist"
       actions={
-        list && !editing ? (
+        list && !editing && !comparing ? (
           canEdit ? (
             <button type="button" className="btn btn-sm" onClick={editAsNewVersion}>
               <IconPencil /> Edit as new version
@@ -156,13 +162,19 @@ export default function ChecklistPage() {
               <Link href="/checklist?new=1" className="chip-btn py-1 text-xs">
                 <IconPlus className="h-3.5 w-3.5" /> New checklist
               </Link>
-              {list.drafts.length > 0 && list.active && !editing && (
+              {list.drafts.length > 0 && list.active && !editing && !comparing && (
                 <p className="ml-auto text-sm text-muted">
                   {list.drafts.length === 1 ? "1 draft waiting" : `${list.drafts.length} drafts waiting`}{" "}
                   {canEdit ? (
-                    <button type="button" onClick={() => setEditing(true)} className="text-accent hover:underline">
-                      Open draft
-                    </button>
+                    <>
+                      <button type="button" onClick={() => setEditing(true)} className="text-accent hover:underline">
+                        Open draft
+                      </button>
+                      {" · "}
+                      <button type="button" onClick={() => setComparing(true)} className="text-accent hover:underline">
+                        Compare
+                      </button>
+                    </>
                   ) : (
                     <Link href={chatHref(list)} className="text-accent hover:underline">
                       Open draft
@@ -172,8 +184,31 @@ export default function ChecklistPage() {
               )}
             </div>
 
-            {editing && canEdit && draft ? (
-              <DraftEditor list={list} draft={draft} onChanged={reload} onDone={() => setEditing(false)} />
+            {comparing && canEdit && draft ? (
+              <CompareVersions
+                list={list}
+                draft={draft}
+                onBack={() => {
+                  setComparing(false);
+                  setEditing(true);
+                }}
+                onApproved={async () => {
+                  await reload();
+                  setComparing(false);
+                  setEditing(false);
+                }}
+              />
+            ) : editing && canEdit && draft ? (
+              <DraftEditor
+                list={list}
+                draft={draft}
+                onChanged={reload}
+                onDone={() => setEditing(false)}
+                onReview={() => {
+                  setEditing(false);
+                  setComparing(true);
+                }}
+              />
             ) : list.active ? (
               <ActiveVersion list={list} />
             ) : (
