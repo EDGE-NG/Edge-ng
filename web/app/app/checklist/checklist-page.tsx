@@ -4,8 +4,8 @@
  * Checklist page (Task D1, Figma 41 and 42; PRD 4.1, 4.2, PR-CL-3).
  *
  * The active version of a checklist, grouped by Context, Entry,
- * Confirmation and Risk. Each rule shows how Edge checks it, its Hard gate
- * or Preference tag, and its examples. The side shows readiness (a rule is
+ * Confirmation and Risk. Each rule shows how Edge checks it and its
+ * examples; every rule is a hard gate, so no tag is shown. The side shows readiness (a rule is
  * ready when it has one example the trader confirmed) and the version,
  * which is locked once approved. Drafts waiting for approval are counted.
  *
@@ -14,8 +14,8 @@
  *
  * Edit as new version (Task D2, Figma 45 and 46): the approved version stays
  * locked and active; edits go into the open draft (the next version), shown
- * here with each rule marked Changed or New. Rules are reworded, retagged or
- * removed here; new rules are described in the chat, where Edge quotes the
+ * here with each rule marked Changed or New. Rules are reworded or removed
+ * here; new rules are described in the chat, where Edge quotes the
  * trader's own words (REQ-LLM-3). Comparing versions (D3) and the rule detail
  * (D4, /app/checklist/rule) build on this page.
  *
@@ -359,7 +359,6 @@ function RuleRow({ rule, listId }: { rule: RuleView; listId: string }) {
         <p className="mt-0.5 text-[13px] text-muted">{rule.reads}</p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        <span className="tag tag-neutral">{rule.hardGate ? "Hard gate" : "Preference"}</span>
         <ExamplesPill rule={rule} />
       </div>
     </li>

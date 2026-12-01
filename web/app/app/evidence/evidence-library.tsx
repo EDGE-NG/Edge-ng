@@ -294,7 +294,6 @@ function RuleBlock({
             {rule.text}
           </h3>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            <span className={`tag ${rule.hard_gate ? "tag-pass" : "tag-neutral"}`}>{rule.hard_gate ? "Hard gate" : "Soft"}</span>
             {rule.required_timeframe && <span className="tag tag-neutral">{rule.required_timeframe}</span>}
           </div>
         </div>

@@ -472,11 +472,6 @@ export default function JournalView() {
                                     <div>
                                       <div className="font-medium text-ink">
                                         {st.rule.text}
-                                        {st.rule.hard_gate && (
-                                          <span className="ml-2 rounded bg-track px-1.5 py-0.5 text-[10px] text-muted">
-                                            Hard gate
-                                          </span>
-                                        )}
                                       </div>
                                       {st.check?.reasoning && (
                                         <div className="mt-0.5 text-[11px] text-muted">

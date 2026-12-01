@@ -2,12 +2,12 @@
 
 /**
  * The checklist Edge drafts in the chat (PRD 4.2, F2).
- * Live card (latest draft): edit wording, flip hard gate / soft, delete,
+ * Live card (latest draft): edit wording, delete (every rule is a hard gate),
  * answer questions, approve. Earlier drafts render as read-only snapshots.
  */
 import Link from "next/link";
 import { useState } from "react";
-import { IconCheck, IconLock, IconPencil, IconTrash } from "../_components/icons";
+import { IconCheck, IconPencil, IconTrash } from "../_components/icons";
 import { ASSESS_LABEL, CATEGORY_LABEL, CATEGORY_ORDER, type Draft, type Rule } from "./types";
 
 interface LiveProps {
@@ -38,12 +38,9 @@ function Live({ draft, questions, busy, onSave, onApprove, onAnswer, onJudgmentC
   const [editText, setEditText] = useState("");
   const [confirmApprove, setConfirmApprove] = useState(false);
   const items = draft.items;
-  const hard = items.filter((r) => r.hard_gate).length;
   const approved = !draft.dirty && draft.approvedVersionNumber != null;
 
   const save = (next: Rule[]) => onSave(next);
-  const toggleHard = (id: string) =>
-    save(items.map((r) => (r.id === id ? { ...r, hard_gate: !r.hard_gate } : r)));
   const remove = (id: string) => save(items.filter((r) => r.id !== id));
   const commitEdit = (id: string) => {
     const t = editText.trim();
@@ -68,7 +65,7 @@ function Live({ draft, questions, busy, onSave, onApprove, onAnswer, onJudgmentC
         <div className="min-w-0">
           <h3 className="truncate text-[1.05rem] font-medium">{draft.edgeName}</h3>
           <p className="text-xs text-muted">
-            {items.length} rule{items.length === 1 ? "" : "s"} · {hard} hard gate{hard === 1 ? "" : "s"}
+            {items.length} rule{items.length === 1 ? "" : "s"}
           </p>
         </div>
         {approved ? (
@@ -109,17 +106,6 @@ function Live({ draft, questions, busy, onSave, onApprove, onAnswer, onJudgmentC
                 <p className="text-[0.95rem] leading-snug text-ink">{r.text}</p>
               )}
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => toggleHard(r.id!)}
-                  className={`tag cursor-pointer ${r.hard_gate ? "tag-pass" : "tag-neutral"} hover:opacity-80 disabled:cursor-wait`}
-                  aria-pressed={r.hard_gate}
-                  title={r.hard_gate ? "Hard gate: must pass. Click to make it a soft preference." : "Soft preference: shown, never blocks. Click to make it a hard gate."}
-                >
-                  {r.hard_gate && <IconLock />}
-                  {r.hard_gate ? "Hard gate" : "Soft"}
-                </button>
                 <span className="tag tag-neutral">{ASSESS_LABEL[r.assessability]}</span>
                 {r.required_timeframe && <span className="tag tag-neutral">{r.required_timeframe}</span>}
               </div>
@@ -257,9 +243,6 @@ function Snapshot({ rules, versionNumber }: SnapshotProps) {
               <div key={n} className="flex gap-3 px-4 py-2 text-sm">
                 <span className="w-5 shrink-0 text-right tabular-nums text-muted">{n}.</span>
                 <span className="flex-1 text-ink/85">{r.text}</span>
-                <span className={`tag ${r.hard_gate ? "tag-pass" : "tag-neutral"}`}>
-                  {r.hard_gate ? "Hard" : "Soft"}
-                </span>
               </div>
             )}
           />

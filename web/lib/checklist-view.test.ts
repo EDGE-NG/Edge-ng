@@ -91,12 +91,14 @@ describe("draftChanged", () => {
   it("ignores the copy approval starts as the next draft", () => {
     expect(draftChanged(active, active.map((r) => ({ ...r })))).toBe(false);
   });
+  it("treats every rule as a hard gate: a rule stored as soft is not a change", () => {
+    expect(draftChanged(active, [active[0], row("ema", "Price pulls back to the 20 EMA", { severity: "soft" })])).toBe(false);
+  });
   it("matches the chat: the same rules under new keys are not a change", () => {
     expect(draftChanged(active, [row("t2", "4H trend is up"), row("e2", "Price pulls back to the 20 EMA")])).toBe(false);
   });
-  it("counts a reworded, retagged, added, removed or reordered rule", () => {
+  it("counts a reworded, added, removed or reordered rule", () => {
     expect(draftChanged(active, [active[0], row("ema", "Price touches the 20 EMA")])).toBe(true);
-    expect(draftChanged(active, [active[0], row("ema", "Price pulls back to the 20 EMA", { severity: "soft" })])).toBe(true);
     expect(draftChanged(active, [...active, row("risk", "Risk 1% or less")])).toBe(true);
     expect(draftChanged(active, [active[0]])).toBe(true);
     expect(draftChanged(active, [active[1], active[0]])).toBe(true);
@@ -130,10 +132,6 @@ describe("compareDraft", () => {
     expect(d.counts).toEqual({ changed: 1, added: 1, removed: 1 });
   });
 
-  it("counts switching Hard gate and Preference as a change", () => {
-    const d = compareDraft(active, [withId({ ...active[0], hard_gate: false }, "d0"), withId(active[1], "d1"), withId(active[2], "d2")]);
-    expect(d.rules[0].change).toBe("changed");
-  });
 });
 
 describe("compareDraft readiness", () => {

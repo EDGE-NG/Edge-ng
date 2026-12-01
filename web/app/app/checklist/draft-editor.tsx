@@ -6,7 +6,7 @@
  * saved at once into the draft (the next version) through the same endpoint
  * the chat's checklist card uses (PATCH /api/chats/[id]/draft).
  *
- * Rules can be reworded, switched between Hard gate and Preference, or removed.
+ * Rules can be reworded or removed (every rule is a hard gate).
  * Review changes opens the comparison with the active version (Task D3).
  * New rules are described in the chat, so each one quotes the trader's own
  * words (REQ-LLM-3). Discard draft puts the draft back to a copy of the active
@@ -66,7 +66,7 @@ export function DraftEditor({
       const res = await fetch(`/api/chats/${list.chatId}/draft`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: rules.map((r) => ({ id: r.id, text: r.text, hard_gate: r.hardGate, category: r.category })) }),
+        body: JSON.stringify({ items: rules.map((r) => ({ id: r.id, text: r.text, category: r.category })) }),
       });
       if (res.status === 401) return handleSessionExpired();
       if (!res.ok) throw await failure(res, "We could not save that. Try again.");
@@ -185,16 +185,6 @@ export function DraftEditor({
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center gap-2">
                     {CHANGE_TAG[r.change] && <span className="tag tag-pass">{CHANGE_TAG[r.change]}</span>}
-                    <button
-                      type="button"
-                      className="tag tag-neutral cursor-pointer hover:text-ink disabled:cursor-wait"
-                      onClick={() => void save(update(r.id, { hardGate: !r.hardGate }))}
-                      disabled={busy}
-                      aria-label={`${r.hardGate ? "Hard gate" : "Preference"}. Change to ${r.hardGate ? "a preference" : "a hard gate"}`}
-                      title={r.hardGate ? "Make this a preference" : "Make this a hard gate"}
-                    >
-                      {r.hardGate ? "Hard gate" : "Preference"}
-                    </button>
                     {editingId !== r.id && (
                       <button
                         type="button"
