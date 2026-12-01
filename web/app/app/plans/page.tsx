@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { isBillingPreviewEnabled } from "@/lib/billing-preview";
 import { getPreview } from "./billing-preview";
 import PlansView from "./plans-view";
 
@@ -17,5 +19,6 @@ export default function Page({ searchParams }: { searchParams: Promise<SearchPar
 
 async function Content({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const { preview, period } = await searchParams;
+  if (!isBillingPreviewEnabled()) notFound();
   return <PlansView preview={getPreview(preview)} initialPeriod={period === "yearly" ? "yearly" : "monthly"} />;
 }

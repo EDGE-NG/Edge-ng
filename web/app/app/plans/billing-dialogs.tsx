@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { BillingDialog, BillingIcon } from "./billing-ui";
-import { NEXT_BILL, type PlanId } from "./billing-preview";
+import type { PlanId } from "./billing-preview";
 
 export function CancelPlanDialog({
   plan, confirmationHref, onClose,
@@ -16,7 +16,7 @@ export function CancelPlanDialog({
   return (
     <BillingDialog
       title={`Cancel ${name}?`}
-      description={`You keep ${name} until ${NEXT_BILL}. After that your account moves to Free.`}
+      description={`You keep ${name} until the end of the billing period. After that your account moves to Free.`}
       icon="cancel"
       wide
       onClose={onClose}

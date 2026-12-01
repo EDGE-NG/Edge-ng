@@ -5,7 +5,7 @@ import { useState } from "react";
 import { CancelPlanDialog, UpdateCardDialog } from "./billing-dialogs";
 import { BillingDialog, BillingIcon, BillingStatus } from "./billing-ui";
 import {
-  billingHref, currentPlan, NEXT_BILL, PLANS, SAMPLE_TEAM_PRORATION, PREVIEWS, priceFor, usd,
+  billingHref, currentPlan, PLANS, SAMPLE_TEAM_PRORATION, PREVIEWS, priceFor, usd,
   type BillingPeriod, type BillingPreview,
 } from "./billing-preview";
 
@@ -48,13 +48,13 @@ export default function BillingView({ preview, period }: { preview: BillingPrevi
     <div className="edge-billing-theme edge-billing-billing">
       {nearLimit && (
         <div className="edge-billing-banner">
-          <p className="edge-billing-with-icon"><BillingIcon name="warning" />You have used 189 of 200 trade checks this month. Checks pause at 200 until {NEXT_BILL}.</p>
+          <p className="edge-billing-with-icon"><BillingIcon name="warning" />You have used 189 of 200 trade checks this month. Checks pause at 200 until the usage resets.</p>
           <Link className="edge-billing-text-button" href={plansHref}>See plans</Link>
         </div>
       )}
       {failed && (
         <div className="edge-billing-banner edge-billing-negative">
-          <p className="edge-billing-with-icon"><BillingIcon name="failure" />Your payment did not go through. Update your card by 25 November to keep Pro.</p>
+          <p className="edge-billing-with-icon"><BillingIcon name="failure" />Your payment did not go through. Update your card to keep Pro.</p>
           <button type="button" className="edge-billing-text-button" onClick={openCard}>Update card</button>
         </div>
       )}
@@ -66,7 +66,7 @@ export default function BillingView({ preview, period }: { preview: BillingPrevi
             <span className="edge-billing-pill">Billed {period}</span>
             <span className="edge-billing-small">Sample plan</span>
           </div>
-          <p className="edge-billing-small">{usd(priceFor(plan.monthlyPrice, period))} a {period === "yearly" ? "year" : "month"}{team ? " per seat" : ""}. {cancelled ? `Moves to Free on ${NEXT_BILL}.` : `Next bill on ${NEXT_BILL}.`}</p>
+          <p className="edge-billing-small">{usd(priceFor(plan.monthlyPrice, period))} a {period === "yearly" ? "year" : "month"}{team ? " per seat" : ""}. {cancelled && "Moves to Free at the end of the billing period."}</p>
         </div>
         <div className="edge-billing-row-actions">
           {!cancelled && <button type="button" className="edge-billing-button" onClick={() => setDialog("cancel")}>Cancel plan</button>}
@@ -76,7 +76,7 @@ export default function BillingView({ preview, period }: { preview: BillingPrevi
 
       <section className="edge-billing-card" aria-labelledby="billing-usage">
         <h3 id="billing-usage">Usage this month</h3>
-        <p className="edge-billing-small">Resets on {NEXT_BILL}.</p>
+        <p className="edge-billing-small">Usage resets monthly.</p>
         <div className="edge-billing-meters">
           <UsageMeter label="Trade checks" value={nearLimit ? 189 : 142} maximum={team ? 1000 : 200} />
           <UsageMeter label="Checklists" value={3} maximum={team ? undefined : 10} />
@@ -130,7 +130,7 @@ export default function BillingView({ preview, period }: { preview: BillingPrevi
       {((preview === "plan-changed" && showNotice) || cancelled) && (
         <div className="edge-billing-notice" role="status">
           <BillingIcon name="success" />
-          <span>{cancelled ? `Cancellation preview. ${plan.name} access continues until ${NEXT_BILL}.` : `Your preview is now on Team. The sample next bill is on ${NEXT_BILL}.`}</span>
+          <span>{cancelled ? `Cancellation preview. ${plan.name} access continues until the end of the billing period.` : "Your preview is now on Team."}</span>
           {!cancelled && <button type="button" className="edge-billing-text-button" onClick={() => setDialog("invoice")}>View invoice</button>}
           {!cancelled && <button type="button" className="edge-billing-icon-button" aria-label="Dismiss notice" onClick={() => setShowNotice(false)}><BillingIcon name="close" /></button>}
         </div>

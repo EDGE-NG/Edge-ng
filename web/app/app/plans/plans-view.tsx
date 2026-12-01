@@ -6,7 +6,7 @@ import AppFrame from "../../_components/app-frame";
 import { BillingDialog, BillingIcon, BillingStatus } from "./billing-ui";
 import { CancelPlanDialog } from "./billing-dialogs";
 import {
-  billingHref, currentPlan, NEXT_BILL, PLANS, SAMPLE_TEAM_PRORATION, priceFor, usd,
+  billingHref, currentPlan, PLANS, SAMPLE_TEAM_PRORATION, priceFor, usd,
   type BillingPeriod, type BillingPreview, type PlanId,
 } from "./billing-preview";
 
@@ -98,7 +98,7 @@ export default function PlansView({
             </dl>
             <p className="edge-billing-small">
               {hasSampleQuote
-                ? `Prorated for the 12 days left in this billing month. Next bill: $59.00 on ${NEXT_BILL}.`
+                ? "Sample prorated amount for the remaining days in the billing period."
                 : "Billing quotes will be available when a payment provider is connected."}
             </p>
           </div>

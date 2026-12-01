@@ -34,7 +34,6 @@ export const PREVIEWS = [
 ] as const;
 
 export type BillingPreview = (typeof PREVIEWS)[number][0] | "cancelled" | "cancelled-team";
-export const NEXT_BILL = "1 December";
 export const SAMPLE_TEAM_PRORATION = 3520;
 
 export function getPreview(value: string | string[] | undefined): BillingPreview {

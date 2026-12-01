@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { isBillingPreviewEnabled } from "@/lib/billing-preview";
 import { getPreview } from "../plans/billing-preview";
 import SettingsView from "./settings-view";
 
@@ -17,5 +18,12 @@ export default function Page({ searchParams }: { searchParams: Promise<SearchPar
 
 async function Content({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const { tab, preview, period } = await searchParams;
-  return <SettingsView showBilling={tab === "billing"} billingPreview={getPreview(preview)} billingPeriod={period === "yearly" ? "yearly" : "monthly"} />;
+  return (
+    <SettingsView
+      showBilling={tab === "billing"}
+      billingPreviewOn={isBillingPreviewEnabled()}
+      billingPreview={getPreview(preview)}
+      billingPeriod={period === "yearly" ? "yearly" : "monthly"}
+    />
+  );
 }
