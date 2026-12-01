@@ -87,6 +87,10 @@ export default function JournalView() {
   const [dateDropdownOpen, setDateDropdownOpen] = useState(false);
   const dateDropdownRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportFormat, setExportFormat] = useState<"csv" | "pdf">("csv");
+  const [includeSnapshots, setIncludeSnapshots] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
 
   // Close date dropdown on Escape
   useEffect(() => {
@@ -289,6 +293,65 @@ export default function JournalView() {
   const tabLabel = { all: "", followed: "Followed plan", broke: "Broke a rule", needs_outcome: "Needs outcome" }[filter];
   const scope = [tabLabel, dateRangeLabels[dateRange]].filter(Boolean).join(", ");
 
+  async function handleExport() {
+    if (exportFormat !== "csv") {
+      toast.error("PDF export is not yet implemented. CSV is available.");
+      return;
+    }
+    setExportBusy(true);
+    try {
+      const headers = [
+        "Date",
+        "Instrument",
+        "Side",
+        "Entry Price",
+        "Stop Loss",
+        "Take Profit",
+        "Risk %",
+        "Risk:Reward",
+        "Result",
+        "Resolution",
+        "Outcome",
+      ];
+      const rows = filtered.map((e) => {
+        const date = new Date(e.decidedAt).toISOString().slice(0, 10);
+        const outcome = e.trade?.result ?? "";
+        return [
+          date,
+          e.instrument,
+          e.side,
+          e.entryPrice ?? "",
+          e.stopPrice ?? "",
+          e.targetPrice ?? "",
+          e.riskPct ?? "",
+          e.riskReward ?? "",
+          e.result,
+          e.resolution ?? "",
+          outcome,
+        ];
+      });
+      const csv = [headers, ...rows]
+        .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
+        .join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.setAttribute("href", url);
+      link.setAttribute("download", `edge-journal-${new Date().toISOString().slice(0, 10)}.csv`);
+      link.style.visibility = "hidden";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      toast.success("Journal exported to CSV.");
+      setExportOpen(false);
+    } catch {
+      toast.error("Failed to export journal. Please try again.");
+    } finally {
+      setExportBusy(false);
+    }
+  }
+
   return (
     <AppFrame active="journal" title="Journal">
       <div className="mx-auto w-full max-w-[960px] px-4 py-8 sm:px-6">
@@ -474,6 +537,14 @@ export default function JournalView() {
                 </div>
               )}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setExportOpen(true)}
+              className="btn btn-main btn-sm sm:btn-md"
+            >
+              Export
+            </button>
           </div>
         </div>
 
@@ -856,6 +927,106 @@ export default function JournalView() {
           </div>
         )}
       </div>
+
+      {exportOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center" onClick={(e) => {
+          if (e.target === e.currentTarget) setExportOpen(false);
+        }}>
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+          <div className="relative w-full max-w-md mx-4 p-2">
+            <div className="rounded-xl border border-line bg-panel p-6 shadow-2xl">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-base font-semibold text-ink">Export your journal</h2>
+                <button
+                  type="button"
+                  onClick={() => setExportOpen(false)}
+                  className="rounded-md p-1.5 text-muted hover:bg-surface/50 transition"
+                  aria-label="Close"
+                >
+                  <span className="text-[10px]">×</span>
+                </button>
+              </div>
+              <p className="text-sm text-muted mb-6">
+                Download your trades with the rules you met and broke.
+              </p>
+
+              {/* Format */}
+              <div className="mb-4">
+                <label className="block text-xs font-medium text-muted mb-2">Format</label>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setExportFormat("csv")}
+                    className={`flex-1 py-2.5 rounded-lg border border-line text-xs font-medium transition ${
+                      exportFormat === "csv"
+                        ? "bg-accent text-[#021a0c]"
+                        : "bg-surface/50 text-muted hover:border-accent/60"
+                    }`}
+                  >
+                    CSV file
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setExportFormat("pdf")}
+                    className={`flex-1 py-2.5 rounded-lg border border-line text-xs font-medium transition ${
+                      exportFormat === "pdf"
+                        ? "bg-accent text-[#021a0c]"
+                        : "bg-surface/50 text-muted hover:border-accent/60"
+                    }`}
+                  >
+                    PDF report
+                  </button>
+                </div>
+              </div>
+
+              {/* Range */}
+              <div className="mb-4">
+                <label className="block text-xs font-medium text-muted mb-2">Range</label>
+                <button
+                  type="button"
+                  className="w-full flex items-center justify-between rounded-lg border border-line bg-surface/50 px-3 py-2 text-xs text-ink"
+                >
+                  <span>All entries ({filtered.length} trades)</span>
+                </button>
+              </div>
+
+              {/* Include chart snapshots */}
+              <div className="mb-6">
+                <div className="flex items-center justify-between">
+                  <label className="flex items-center gap-2 text-xs text-ink cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={includeSnapshots}
+                      onChange={(e) => setIncludeSnapshots(e.target.checked)}
+                      className="rounded border border-line text-accent focus:ring-accent"
+                    />
+                    <span>Include chart snapshots</span>
+                  </label>
+                  <span className="text-[10px] text-muted/60">Makes the file larger.</span>
+                </div>
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setExportOpen(false)}
+                  className="flex-1 py-2.5 rounded-lg border border-line bg-surface/50 text-xs font-medium text-muted hover:bg-surface/70 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleExport()}
+                  disabled={exportBusy}
+                  className="flex-1 py-2.5 rounded-lg bg-accent text-[#021a0c] text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-accent/90 transition"
+                >
+                  {exportBusy ? "Exporting…" : "Export"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </AppFrame>
   );
 }
