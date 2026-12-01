@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-
-function maskEmail(email: string): string {
-  if (!email || !email.includes("@")) return "your email";
-  const [local, domain] = email.split("@");
-  if (!local || !domain) return email;
-  const first = local.charAt(0);
-  return `${first}***@${domain}`;
-}
+import { getSafeDestination, maskEmail } from "./verify-email";
 
 function isValidCode(code: string): boolean {
   return /^\d{6}$/.test(code.trim());
@@ -23,6 +16,21 @@ describe("Verify email helpers (Task M1, Figma 2)", () => {
     it("handles missing or malformed emails gracefully", () => {
       expect(maskEmail("")).toBe("your email");
       expect(maskEmail("invalid")).toBe("your email");
+    });
+  });
+
+  describe("getSafeDestination", () => {
+    it("allows safe relative paths", () => {
+      expect(getSafeDestination("/app")).toBe("/app");
+      expect(getSafeDestination("/app/settings?tab=security")).toBe("/app/settings?tab=security");
+    });
+
+    it("rejects open redirects and falls back to /checklist", () => {
+      expect(getSafeDestination(null)).toBe("/checklist");
+      expect(getSafeDestination("")).toBe("/checklist");
+      expect(getSafeDestination("https://evil.com")).toBe("/checklist");
+      expect(getSafeDestination("//evil.com")).toBe("/checklist");
+      expect(getSafeDestination("/\\evil.com")).toBe("/checklist");
     });
   });
 

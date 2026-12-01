@@ -47,8 +47,9 @@ export async function POST(req: Request) {
           { status: 400 }
         );
       }
+      console.error("[resend-code] supabase resend failed:", error);
       return NextResponse.json(
-        { error: error.message || "Failed to resend verification code. Try again later." },
+        { error: "Could not resend verification code. Try again later." },
         { status: 400 }
       );
     }
@@ -60,7 +61,7 @@ export async function POST(req: Request) {
   } catch (err) {
     console.error("[resend-code] error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to resend code." },
+      { error: "Could not resend verification code. Try again later." },
       { status: 500 }
     );
   }

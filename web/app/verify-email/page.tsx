@@ -4,28 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useId, useRef, useState } from "react";
 import EdgeMark from "@/app/_components/edge-mark";
-
-/**
- * Mask an email address to format: h***@example.com (matching Figma screen 2).
- */
-function maskEmail(email: string): string {
-  if (!email || !email.includes("@")) return "your email";
-  const [local, domain] = email.split("@");
-  if (!local || !domain) return email;
-  const first = local.charAt(0);
-  return `${first}***@${domain}`;
-}
-
-/**
- * Ensure destination path is a safe relative path to prevent open redirects.
- * Only allows same-site paths starting with "/" and not "//" or "/\".
- */
-function getSafeDestination(raw: string | null): string {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) {
-    return "/checklist";
-  }
-  return raw;
-}
+import { getSafeDestination, maskEmail } from "@/lib/verify-email";
 
 function VerifyEmailContent() {
   const router = useRouter();
