@@ -421,6 +421,7 @@ export function ChangeEmailModal({
   const [showPw, setShowPw] = useState(false);
   const [oldCode, setOldCode] = useState("");
   const [newCode, setNewCode] = useState("");
+  const [newVerified, setNewVerified] = useState(false);
   const [busy, setBusy] = useState(false);
   const [resending, setResending] = useState(false);
   const [resendNotice, setResendNotice] = useState("");
@@ -478,6 +479,7 @@ export function ChangeEmailModal({
       setResendNotice("A new code was sent to both email inboxes.");
       setOldCode("");
       setNewCode("");
+      setNewVerified(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not resend codes.");
     } finally {
@@ -493,7 +495,7 @@ export function ChangeEmailModal({
       setError("Please enter the 6-digit code sent to your current email.");
       return;
     }
-    if (cleanNew.length !== 6) {
+    if (!newVerified && cleanNew.length !== 6) {
       setError("Please enter the 6-digit code sent to your new email.");
       return;
     }
@@ -506,7 +508,12 @@ export function ChangeEmailModal({
       const res = await fetch("/api/auth/verify-email-change", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ newEmail, oldCode: cleanOld, newCode: cleanNew }),
+        body: JSON.stringify({
+          newEmail,
+          oldCode: cleanOld,
+          newCode: cleanNew,
+          skipNew: newVerified,
+        }),
       });
       if (res.status === 401) {
         handleSessionExpired();
@@ -514,6 +521,9 @@ export function ChangeEmailModal({
       }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (data.newVerified) {
+          setNewVerified(true);
+        }
         throw new Error(data.error || "Invalid verification codes.");
       }
       onChanged(data.email || newEmail);
@@ -679,23 +689,32 @@ export function ChangeEmailModal({
             </div>
 
             <div>
-              <label htmlFor="ce-new-code" className="block text-xs font-medium text-ink">
-                Code sent to {newEmail}
-              </label>
+              <div className="flex items-center justify-between">
+                <label htmlFor="ce-new-code" className="block text-xs font-medium text-ink">
+                  Code sent to {newEmail}
+                </label>
+                {newVerified && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-pass">
+                    <IconCheckCircle className="h-3.5 w-3.5" />
+                    Confirmed
+                  </span>
+                )}
+              </div>
               <input
                 id="ce-new-code"
                 type="text"
                 inputMode="numeric"
                 pattern="[0-9]*"
                 maxLength={6}
-                required
+                required={!newVerified}
+                disabled={newVerified}
                 value={newCode}
                 onChange={(e) => {
                   setNewCode(e.target.value.replace(/\D/g, "").slice(0, 6));
                   setError("");
                 }}
                 placeholder="6-digit code"
-                className="mt-1.5 h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-center font-mono text-base font-semibold tracking-widest text-ink placeholder:font-sans placeholder:tracking-normal placeholder:font-normal placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-center font-mono text-base font-semibold tracking-widest text-ink placeholder:font-sans placeholder:tracking-normal placeholder:font-normal placeholder:text-muted/60 focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
               />
             </div>
 
@@ -729,6 +748,7 @@ export function ChangeEmailModal({
                   setStep("request");
                   setOldCode("");
                   setNewCode("");
+                  setNewVerified(false);
                   setError("");
                   setResendNotice("");
                 }}
@@ -748,7 +768,7 @@ export function ChangeEmailModal({
                 </button>
                 <button
                   type="submit"
-                  disabled={oldCode.length !== 6 || newCode.length !== 6 || busy}
+                  disabled={oldCode.length !== 6 || (!newVerified && newCode.length !== 6) || busy}
                   className="h-9 cursor-pointer rounded-xl bg-[#0f824e] px-4 text-xs font-semibold text-white transition hover:bg-[#0c6b40] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-accent dark:text-[#04110a] dark:hover:brightness-110"
                 >
                   {busy ? "Verifying…" : "Confirm email change"}

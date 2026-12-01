@@ -24,21 +24,23 @@ export async function POST(req: Request) {
     newEmail?: string;
     oldCode?: string;
     newCode?: string;
+    skipNew?: boolean;
   };
   const newEmail = String(body.newEmail ?? "").trim().toLowerCase();
   const oldCode = String(body.oldCode ?? "").trim();
   const newCode = String(body.newCode ?? "").trim();
+  const skipNew = Boolean(body.skipNew);
 
   if (!newEmail || !newEmail.includes("@")) {
     return NextResponse.json({ error: "New email address is required." }, { status: 400 });
   }
   if (!/^\d{6}$/.test(oldCode)) {
     return NextResponse.json(
-      { error: "Please enter the 6-digit code sent to your current email address." },
+      { error: "Please enter the 6-digit code sent to your current email address.", newVerified: skipNew },
       { status: 400 }
     );
   }
-  if (!/^\d{6}$/.test(newCode)) {
+  if (!skipNew && !/^\d{6}$/.test(newCode)) {
     return NextResponse.json(
       { error: "Please enter the 6-digit code sent to your new email address." },
       { status: 400 }
@@ -47,17 +49,19 @@ export async function POST(req: Request) {
 
   const supabase = await authClient();
 
-  // 1. Verify code sent to the new email
-  const { error: newErr } = await supabase.auth.verifyOtp({
-    email: newEmail,
-    token: newCode,
-    type: "email_change",
-  });
-  if (newErr) {
-    return NextResponse.json(
-      { error: "The code sent to your new email is incorrect or has expired." },
-      { status: 400 }
-    );
+  // 1. Verify code sent to the new email (unless already verified in a prior attempt)
+  if (!skipNew) {
+    const { error: newErr } = await supabase.auth.verifyOtp({
+      email: newEmail,
+      token: newCode,
+      type: "email_change",
+    });
+    if (newErr) {
+      return NextResponse.json(
+        { error: "The code sent to your new email is incorrect or has expired." },
+        { status: 400 }
+      );
+    }
   }
 
   // 2. Verify code sent to the current (old) email
@@ -68,7 +72,10 @@ export async function POST(req: Request) {
   });
   if (oldErr) {
     return NextResponse.json(
-      { error: "The code sent to your current email is incorrect or has expired." },
+      {
+        error: "The code sent to your current email is incorrect or has expired. Check it or click Resend codes.",
+        newVerified: true,
+      },
       { status: 400 }
     );
   }

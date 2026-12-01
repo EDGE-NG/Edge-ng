@@ -69,8 +69,21 @@ export async function POST(req: Request) {
         { status: 429 }
       );
     }
+    if (error.code === "email_exists") {
+      return NextResponse.json(
+        { error: "We couldn't use that email address. Try a different one." },
+        { status: 400 }
+      );
+    }
+    if (error.code === "email_address_invalid") {
+      return NextResponse.json(
+        { error: "Please enter a valid email address." },
+        { status: 400 }
+      );
+    }
+    console.error("[change-email] updateUser failed:", error);
     return NextResponse.json(
-      { error: error.message || "Could not send verification code to that email." },
+      { error: "Could not change your email. Try again later." },
       { status: 400 }
     );
   }

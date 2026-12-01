@@ -1099,6 +1099,7 @@ export default function SettingsView() {
               setEmail(updatedEmail);
               setShowChangeEmailModal(false);
               toast.success("Your email address has been updated.");
+              router.refresh();
             }}
           />
         )}
