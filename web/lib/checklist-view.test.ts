@@ -124,12 +124,25 @@ describe("compareDraft", () => {
       ["ema", "changed"],
       ["candle", "new"],
     ]);
-    expect(d.removed).toEqual([{ itemKey: "london", text: "Entry during the London session" }]);
+    expect(d.removed).toEqual([{ itemKey: "london", text: "Entry during the London session", hardGate: true, category: "entry" }]);
+    expect(d.rules[1].before).toEqual({ text: "Price pulls back to the 20 EMA", hardGate: true, category: "entry" });
+    expect(d.rules[2].before).toBeNull();
     expect(d.counts).toEqual({ changed: 1, added: 1, removed: 1 });
   });
 
   it("counts switching Hard gate and Preference as a change", () => {
     const d = compareDraft(active, [withId({ ...active[0], hard_gate: false }, "d0"), withId(active[1], "d1"), withId(active[2], "d2")]);
     expect(d.rules[0].change).toBe("changed");
+  });
+});
+
+describe("compareDraft readiness", () => {
+  it("reports each draft rule's readiness by its key", () => {
+    const active = [rule("ema", "Price pulls back to the 20 EMA")];
+    const d = compareDraft(active, [{ ...active[0], id: "d0" }, { ...rule("candle", "Candle closes above the high"), id: "d1" }], (k) => k === "ema");
+    expect(d.rules.map((r) => [r.itemKey, r.ready])).toEqual([
+      ["ema", true],
+      ["candle", false],
+    ]);
   });
 });

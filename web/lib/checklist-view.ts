@@ -40,6 +40,10 @@ export interface DraftRuleView {
   text: string;
   hardGate: boolean;
   change: "same" | "changed" | "new";
+  /** The rule in the active version, for Changed and unchanged rules (Figma 47). */
+  before: { text: string; hardGate: boolean; category: Category } | null;
+  /** Chart rules need one confirmed example; other rules are ready as they are. */
+  ready: boolean;
 }
 
 /** The open draft, as the Checklist page edits it (Task D2, Figma 45 and 46). */
@@ -48,7 +52,7 @@ export interface DraftView {
   versionNumber: number;
   rules: DraftRuleView[];
   /** Rules in the active version that the draft no longer has. */
-  removed: { itemKey: string; text: string }[];
+  removed: { itemKey: string; text: string; hardGate: boolean; category: Category }[];
   counts: { changed: number; added: number; removed: number };
 }
 
@@ -155,21 +159,30 @@ const sameRule = (a: Rule, b: Rule) => fingerprint([a]) === fingerprint([b]);
  * across versions (lib/edge-builder.ts carryKeys), so a key the active version
  * has is Changed or unchanged, and a key it lacks is New.
  */
-export function compareDraft(active: Rule[], draft: (Rule & { id: string })[]): Pick<DraftView, "rules" | "removed" | "counts"> {
+export function compareDraft(
+  active: Rule[],
+  draft: (Rule & { id: string })[],
+  ready: (itemKey: string) => boolean = () => true
+): Pick<DraftView, "rules" | "removed" | "counts"> {
   const byKey = new Map(active.map((r) => [r.item_key, r]));
   const rules: DraftRuleView[] = draft.map((r) => {
     const before = r.item_key ? byKey.get(r.item_key) : undefined;
+    const itemKey = r.item_key ?? r.id;
     return {
       id: r.id,
-      itemKey: r.item_key ?? r.id,
+      itemKey,
       category: r.category,
       text: r.text,
       hardGate: r.hard_gate,
       change: !before ? "new" : sameRule(before, r) ? "same" : "changed",
+      before: before ? { text: before.text, hardGate: before.hard_gate, category: before.category } : null,
+      ready: ready(itemKey),
     };
   });
   const kept = new Set(draft.map((r) => r.item_key));
-  const removed = active.filter((r) => !kept.has(r.item_key)).map((r) => ({ itemKey: r.item_key ?? r.text, text: r.text }));
+  const removed = active
+    .filter((r) => !kept.has(r.item_key))
+    .map((r) => ({ itemKey: r.item_key ?? r.text, text: r.text, hardGate: r.hard_gate, category: r.category }));
   return {
     rules,
     removed,
@@ -247,9 +260,19 @@ async function loadOne(
   });
   const rules: Rule[] = items.map(toRule);
   const last = newer.length - 1;
-  const draft: DraftView | null =
-    last >= 0 ? { versionId: newer[last].id, versionNumber: newer[last].version_number, ...compareDraft(rules, draftItems[last].map(toRule)) } : null;
-  const views = buildRuleViews(rules, examples, new Map(cards.map((k) => [k.item_key, k.valid_summary])));
+  const cardMap = new Map(cards.map((k) => [k.item_key, k.valid_summary]));
+  let draft: DraftView | null = null;
+  if (last >= 0) {
+    const draftRules = draftItems[last].map(toRule);
+    // Examples attach to the rule key, so a draft rule is ready the same way the gate sees it.
+    const readyByKey = new Map(buildRuleViews(draftRules, examples, cardMap).map((v) => [v.itemKey, v.ready]));
+    draft = {
+      versionId: newer[last].id,
+      versionNumber: newer[last].version_number,
+      ...compareDraft(rules, draftRules, (k) => readyByKey.get(k) ?? true),
+    };
+  }
+  const views = buildRuleViews(rules, examples, cardMap);
   return { ...base, drafts: waiting, rules: views, readiness: { ready: views.filter((v) => v.ready).length, total: views.length }, draft };
 }
 

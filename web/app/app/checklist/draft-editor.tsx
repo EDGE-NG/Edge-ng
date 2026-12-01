@@ -7,6 +7,7 @@
  * the chat's checklist card uses (PATCH /api/chats/[id]/draft).
  *
  * Rules can be reworded, switched between Hard gate and Preference, or removed.
+ * Review changes opens the comparison with the active version (Task D3).
  * New rules are described in the chat, so each one quotes the trader's own
  * words (REQ-LLM-3). Discard draft puts the draft back to a copy of the active
  * version.
@@ -43,11 +44,14 @@ export function DraftEditor({
   draft,
   onChanged,
   onDone,
+  onReview,
 }: {
   list: ChecklistView;
   draft: DraftView;
   onChanged: () => Promise<void>;
   onDone: () => void;
+  /** Compare the draft with the active version, then approve (Task D3). */
+  onReview: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -119,15 +123,15 @@ export function DraftEditor({
           <button type="button" className="btn btn-danger btn-sm" onClick={() => setDiscarding(true)} disabled={busy || changes === 0}>
             <IconTrash /> Discard draft
           </button>
-          {changes > 0 ? (
-            <Link href={chatHref(list)} className="btn btn-main btn-sm">
-              Review changes
-            </Link>
-          ) : (
-            <button type="button" className="btn btn-main btn-sm" disabled title="Make a change first">
-              Review changes
-            </button>
-          )}
+          <button
+            type="button"
+            className="btn btn-main btn-sm"
+            onClick={onReview}
+            disabled={busy || changes === 0}
+            title={changes === 0 ? "Make a change first" : undefined}
+          >
+            Review changes
+          </button>
         </div>
       </section>
 
@@ -275,6 +279,7 @@ export function ConfirmDialog({
   onConfirm,
   danger,
   busy,
+  confirmDisabled,
 }: {
   title: string;
   children: React.ReactNode;
@@ -284,6 +289,7 @@ export function ConfirmDialog({
   onConfirm: () => void;
   danger?: boolean;
   busy?: boolean;
+  confirmDisabled?: boolean;
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCancel();
@@ -299,7 +305,7 @@ export function ConfirmDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
-        className="w-full max-w-[460px] rounded-t-[20px] border border-line bg-[linear-gradient(180deg,var(--color-card-a),var(--color-card-b))] p-6 text-ink shadow-[0_40px_90px_-30px_rgba(0,0,0,0.6)] sm:rounded-[20px]"
+        className="w-full max-w-[520px] rounded-t-[20px] border border-line bg-[linear-gradient(180deg,var(--color-card-a),var(--color-card-b))] p-6 text-ink shadow-[0_40px_90px_-30px_rgba(0,0,0,0.6)] sm:rounded-[20px]"
       >
         <h2 id="confirm-title" className="text-xl font-medium">
           {title}
@@ -309,7 +315,12 @@ export function ConfirmDialog({
           <button type="button" className="btn" onClick={onCancel} disabled={busy} autoFocus>
             {cancelText}
           </button>
-          <button type="button" className={`btn ${danger ? "btn-danger" : "btn-main"}`} onClick={onConfirm} disabled={busy}>
+          <button
+            type="button"
+            className={`btn whitespace-nowrap ${danger ? "btn-danger" : "btn-main"}`}
+            onClick={onConfirm}
+            disabled={busy || confirmDisabled}
+          >
             {busy ? "Working…" : confirmText}
           </button>
         </div>
