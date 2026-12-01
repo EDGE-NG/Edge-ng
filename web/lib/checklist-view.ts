@@ -105,6 +105,20 @@ export function buildRuleViews(rules: Rule[], examples: ExampleCount[], cards: M
   });
 }
 
+/** What makes two versions' rules the same, for spotting real drafts. */
+type RuleShape = Pick<ItemRow, "item_key" | "category" | "title" | "severity" | "assessability" | "required_timeframe">;
+
+/**
+ * Approving a version starts the next draft as an exact copy of it (lib/edge-builder.ts
+ * approveVersion), so a draft only counts as waiting once its rules differ from the
+ * active version's: added, removed, reworded, reordered or retagged.
+ */
+export function draftChanged(active: RuleShape[], draft: RuleShape[]): boolean {
+  const sig = (rows: RuleShape[]) =>
+    JSON.stringify(rows.map((r) => [r.item_key, r.category, r.title, r.severity, r.assessability, r.required_timeframe ?? null]));
+  return sig(active) !== sig(draft);
+}
+
 /* ------------------------------------------------------------- loading --- */
 
 interface ItemRow {
@@ -122,25 +136,25 @@ async function loadOne(
   c: { id: string; name: string; active_version_id: string | null; version_number: number | null; approved_at: string | null; chat_id: string | null },
   drafts: { id: string; checklist_id: string; version_number: number }[]
 ): Promise<ChecklistView> {
-  const waiting = drafts
-    .filter((d) => d.checklist_id === c.id && (c.version_number == null || d.version_number > c.version_number))
-    .map((d) => ({ versionId: d.id, versionNumber: d.version_number }));
+  const newer = drafts.filter((d) => d.checklist_id === c.id && (c.version_number == null || d.version_number > c.version_number));
+  const itemsOf = (versionId: string) =>
+    db.all<ItemRow>(
+      `SELECT item_key, category, title, severity, assessability, required_timeframe, source_span
+       FROM checklist_items WHERE version_id = ? AND user_id = ? ORDER BY position`,
+      versionId,
+      userId
+    );
   const base = {
     id: c.id,
     name: c.name,
     active: c.active_version_id && c.version_number != null ? { versionId: c.active_version_id, versionNumber: c.version_number, approvedAt: c.approved_at } : null,
-    drafts: waiting,
     chatId: c.chat_id,
   };
-  if (!c.active_version_id) return { ...base, rules: [], readiness: { ready: 0, total: 0 } };
+  const all = newer.map((d) => ({ versionId: d.id, versionNumber: d.version_number }));
+  if (!c.active_version_id) return { ...base, drafts: all, rules: [], readiness: { ready: 0, total: 0 } };
 
-  const [items, examples, cards] = await Promise.all([
-    db.all<ItemRow>(
-      `SELECT item_key, category, title, severity, assessability, required_timeframe, source_span
-       FROM checklist_items WHERE version_id = ? AND user_id = ? ORDER BY position`,
-      c.active_version_id,
-      userId
-    ),
+  const [items, examples, cards, draftItems] = await Promise.all([
+    itemsOf(c.active_version_id),
     db.all<ExampleCount>(
       `SELECT item_key, status FROM evidence_images
        WHERE checklist_id = ? AND user_id = ? AND status IN ('uploaded','interpreted','confirmed')`,
@@ -153,7 +167,11 @@ async function loadOne(
       c.id,
       userId
     ),
+    Promise.all(newer.map((d) => itemsOf(d.id))),
   ]);
+  const waiting = newer
+    .filter((_, i) => draftChanged(items, draftItems[i]))
+    .map((d) => ({ versionId: d.id, versionNumber: d.version_number }));
   const rules: Rule[] = items.map((r) => ({
     item_key: r.item_key,
     category: r.category,
@@ -164,7 +182,7 @@ async function loadOne(
     source_span: r.source_span,
   }));
   const views = buildRuleViews(rules, examples, new Map(cards.map((k) => [k.item_key, k.valid_summary])));
-  return { ...base, rules: views, readiness: { ready: views.filter((v) => v.ready).length, total: views.length } };
+  return { ...base, drafts: waiting, rules: views, readiness: { ready: views.filter((v) => v.ready).length, total: views.length } };
 }
 
 /** Every checklist the trader has, most recently changed first. */

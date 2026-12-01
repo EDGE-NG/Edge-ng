@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRuleViews, firstReading, readsLine } from "./checklist-view";
+import { buildRuleViews, draftChanged, firstReading, readsLine } from "./checklist-view";
 import type { Rule } from "./edge-builder";
 
 const rule = (item_key: string, text: string, over: Partial<Rule> = {}): Rule => ({
@@ -74,5 +74,29 @@ describe("firstReading", () => {
     expect(firstReading("\n- \n-  two ")).toBe("two");
     expect(firstReading(null)).toBeNull();
     expect(firstReading("")).toBeNull();
+  });
+});
+
+describe("draftChanged", () => {
+  const row = (item_key: string, title: string, over: Partial<Parameters<typeof draftChanged>[0][number]> = {}) => ({
+    item_key,
+    category: "entry" as const,
+    title,
+    severity: "hard_gate",
+    assessability: "chart" as const,
+    required_timeframe: null,
+    ...over,
+  });
+  const active = [row("trend", "4H trend is up"), row("ema", "Price pulls back to the 20 EMA")];
+
+  it("ignores the copy approval starts as the next draft", () => {
+    expect(draftChanged(active, active.map((r) => ({ ...r })))).toBe(false);
+  });
+  it("counts a reworded, retagged, added, removed or reordered rule", () => {
+    expect(draftChanged(active, [active[0], row("ema", "Price touches the 20 EMA")])).toBe(true);
+    expect(draftChanged(active, [active[0], row("ema", "Price pulls back to the 20 EMA", { severity: "soft" })])).toBe(true);
+    expect(draftChanged(active, [...active, row("risk", "Risk 1% or less")])).toBe(true);
+    expect(draftChanged(active, [active[0]])).toBe(true);
+    expect(draftChanged(active, [active[1], active[0]])).toBe(true);
   });
 });
