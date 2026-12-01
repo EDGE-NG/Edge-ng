@@ -23,6 +23,7 @@ import {
   IconUser,
   IconX,
 } from "../../_components/icons";
+import NotificationsView from "./notifications-view";
 import { ChangeEmailModal, ChangePasswordModal, ConfirmItIsYouModal } from "./security-modals";
 import { toast } from "../../_components/toaster";
 import { applyTheme, getStoredTheme, type Theme } from "../../_components/theme-toggle";
@@ -78,7 +79,7 @@ export default function SettingsView({
   const router = useRouter();
   const [otherTab, setOtherTab] = useState<Exclude<SettingsTab, "billing">>("profile");
   const tab = showBilling ? "billing" : otherTab;
-  const showingBillingPreview = showBilling && billingPreviewOn;
+  const useWideLayout = (showBilling && billingPreviewOn) || tab === "notifications";
 
   function selectTab(nextTab: SettingsTab) {
     if (nextTab === "billing") {
@@ -399,10 +400,10 @@ export default function SettingsView({
 
   return (
     <AppFrame active="settings" title="Settings">
-      <div className={`mx-auto w-full px-4 py-8 sm:px-6 ${showingBillingPreview ? "max-w-[1180px] xl:px-10" : "max-w-[1040px]"}`}>
+      <div className={`mx-auto w-full px-4 py-8 sm:px-6 ${useWideLayout ? "max-w-[1180px] xl:px-10" : "max-w-[1040px]"}`}>
         {/* Page Header (Figma 76 / 79 / 87) */}
-        <header className={showingBillingPreview ? "mb-5" : "mb-7"}>
-          <h2 className={`font-semibold tracking-tight text-ink ${showingBillingPreview ? "text-[28px]" : "text-2xl"}`}>Settings</h2>
+        <header className={useWideLayout ? "mb-5" : "mb-7"}>
+          <h2 className={`font-semibold tracking-tight text-ink ${useWideLayout ? "text-[28px]" : "text-2xl"}`}>Settings</h2>
           <p className="mt-1 text-sm text-muted">
             Manage your account, security and how Edge contacts you.
           </p>
@@ -412,7 +413,7 @@ export default function SettingsView({
           {/* Left Navigation Tabs */}
           <nav
             aria-label="Settings sections"
-            className={`flex gap-1 pb-2 lg:flex-col lg:pb-0 ${showingBillingPreview ? "flex-wrap" : "overflow-x-auto scrollbar-none lg:overflow-visible"}`}
+            className={`flex gap-1 pb-2 lg:flex-col lg:pb-0 ${useWideLayout ? "flex-wrap" : "overflow-x-auto scrollbar-none lg:overflow-visible"}`}
           >
             {TABS.map((t) => {
               const active = tab === t.id;
@@ -884,22 +885,7 @@ export default function SettingsView({
               </>
             )}
 
-            {/* Tab 3: Notifications */}
-            {tab === "notifications" && (
-              <section className="card p-6 sm:p-8">
-                <h3 className="text-base font-semibold text-ink">Notifications</h3>
-                <p className="mt-1 text-xs text-muted">
-                  Choose how Edge contacts you about trade checks, alerts, and account security.
-                </p>
-                <div className="mt-5 rounded-xl border border-line bg-panel/40 p-4 text-xs text-muted">
-                  Notification delivery preferences and email alerts are managed in{" "}
-                  <Link href="/app/alerts" className="font-medium text-accent hover:underline">
-                    Alerts
-                  </Link>
-                  . Detailed per-channel toggles will appear here soon.
-                </div>
-              </section>
-            )}
+            {tab === "notifications" && <NotificationsView email={email} />}
 
             {tab === "billing" && (billingPreviewOn ? (
               <BillingView key={billingPreview} preview={billingPreview} period={billingPeriod} />

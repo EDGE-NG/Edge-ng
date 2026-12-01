@@ -1,0 +1,39 @@
+.edge-notifications-card {
+  --notifications-border: #1e2622;
+  border-color: var(--notifications-border);
+}
+
+html[data-theme="light"] .edge-notifications-card {
+  --notifications-border: #e2e9e4;
+}
+
+.edge-notifications-card li {
+  border-color: var(--notifications-border);
+}
+
+.edge-notifications-row {
+  display: flex;
+  min-height: 76px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 10px;
+}
+
+.edge-notifications-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.edge-notifications-light-icon {
+  display: none;
+}
+
+html[data-theme="light"] .edge-notifications-dark-icon {
+  display: none;
+}
+
+html[data-theme="light"] .edge-notifications-light-icon {
+  display: block;
+}

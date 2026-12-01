@@ -1,0 +1,7 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="44" height="26" viewBox="0 0 44 26" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Toggle">
+<rect x="0.5" y="0.5" width="43" height="25" rx="12.5" fill="white"/>
+<rect x="0.5" y="0.5" width="43" height="25" rx="12.5" stroke="#CDD7D0"/>
+<circle id="Ellipse" cx="14" cy="13" r="10" fill="#808A84"/>
+</g>
+</svg>
