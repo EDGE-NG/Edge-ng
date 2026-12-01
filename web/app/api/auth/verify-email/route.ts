@@ -85,7 +85,7 @@ export async function POST(req: Request) {
   } catch (err) {
     console.error("[verify-email] error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Verification failed. Try again." },
+      { error: "Verification failed. Try again later." },
       { status: 500 }
     );
   }
