@@ -17,7 +17,7 @@
  * here with each rule marked Changed or New. Rules are reworded, retagged or
  * removed here; new rules are described in the chat, where Edge quotes the
  * trader's own words (REQ-LLM-3). Comparing versions (D3) and the rule detail
- * (D4) build on this page.
+ * (D4, /app/checklist/rule) build on this page.
  *
  * Compare versions (Task D3, Figma 47 and 48): the active version and the
  * draft side by side, then Approve with an explicit confirmation.
@@ -270,7 +270,7 @@ function ActiveVersion({ list }: { list: ChecklistView }) {
             </h3>
             <ul>
               {g.rules.map((r) => (
-                <RuleRow key={r.itemKey} rule={r} />
+                <RuleRow key={r.itemKey} rule={r} listId={list.id} />
               ))}
             </ul>
           </div>
@@ -345,11 +345,17 @@ function ExamplesPill({ rule }: { rule: RuleView }) {
   );
 }
 
-function RuleRow({ rule }: { rule: RuleView }) {
+/** Each rule opens its detail: the trader's words, its examples and coverage (Task D4, Figma 43). */
+function RuleRow({ rule, listId }: { rule: RuleView; listId: string }) {
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line/70 px-5 py-3.5 last:border-b-0">
       <div className="min-w-0 flex-1 basis-[16rem]">
-        <p className="font-medium leading-snug">{rule.text}</p>
+        <Link
+          href={`/app/checklist/rule?id=${listId}&key=${encodeURIComponent(rule.itemKey)}`}
+          className="font-medium leading-snug hover:text-accent hover:underline"
+        >
+          {rule.text}
+        </Link>
         <p className="mt-0.5 text-[13px] text-muted">{rule.reads}</p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
