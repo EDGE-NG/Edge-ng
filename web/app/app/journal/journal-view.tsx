@@ -86,6 +86,7 @@ export default function JournalView() {
   const [customTo, setCustomTo] = useState<string>("");
   const [dateDropdownOpen, setDateDropdownOpen] = useState(false);
   const dateDropdownRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   // Close date dropdown on Escape
   useEffect(() => {
@@ -99,8 +100,8 @@ export default function JournalView() {
 
   // Move focus into the date dropdown when it opens
   useEffect(() => {
-    if (!dateDropdownOpen || !dateDropdownRef.current) return;
-    const firstButton = dateDropdownRef.current.querySelector("button");
+    if (!dateDropdownOpen || !menuRef.current) return;
+    const firstButton = menuRef.current.querySelector("button");
     firstButton?.focus();
   }, [dateDropdownOpen]);
 
@@ -285,6 +286,9 @@ export default function JournalView() {
     custom: "Custom range",
   };
 
+  const tabLabel = { all: "", followed: "Followed plan", broke: "Broke a rule", needs_outcome: "Needs outcome" }[filter];
+  const scope = [tabLabel, dateRangeLabels[dateRange]].filter(Boolean).join(", ");
+
   return (
     <AppFrame active="journal" title="Journal">
       <div className="mx-auto w-full max-w-[960px] px-4 py-8 sm:px-6">
@@ -363,7 +367,7 @@ export default function JournalView() {
               />
             </div>
 
-            <div className="relative">
+            <div className="relative" ref={dateDropdownRef}>
               <button
                 id="date-range-label"
                 type="button"
@@ -378,9 +382,8 @@ export default function JournalView() {
               </button>
               {dateDropdownOpen && (
                 <div
-                  ref={dateDropdownRef}
+                  ref={menuRef}
                   role="dialog"
-                  aria-modal="true"
                   aria-labelledby="date-range-label"
                   className="absolute right-0 mt-2 w-56 rounded-lg border border-line bg-panel shadow-lg z-10"
                 >
@@ -442,7 +445,6 @@ export default function JournalView() {
                     type="button"
                     onClick={() => {
                       setDateRange("custom");
-                      setDateDropdownOpen(false);
                     }}
                     className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "custom" ? "bg-accent/10 text-accent" : "text-muted"}`}>
                     Custom range
@@ -509,11 +511,9 @@ export default function JournalView() {
             </div>
             <h3 className="mt-4 text-base font-medium text-ink">No trades match</h3>
             <p className="mt-1 max-w-md text-sm text-muted">
-              {searchQuery.trim() && dateRange !== "all_time"
-                ? `Nothing for “${searchQuery}” under ${filter === "broke" ? "Broke a rule" : filter === "followed" ? "Followed plan" : filter === "needs_outcome" ? "Needs outcome" : "All"} ${dateRangeLabels[dateRange]}.`
-                : searchQuery.trim()
-                ? `Nothing for “${searchQuery}” under ${dateRangeLabels[dateRange]}.`
-                : `Nothing for ${dateRangeLabels[dateRange]}.`}
+              {searchQuery.trim()
+                ? `Nothing for “${searchQuery}” in ${scope}.`
+                : `Nothing in ${scope}.`}
             </p>
             {activeFilters && (
               <div className="mt-6">
