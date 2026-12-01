@@ -112,6 +112,10 @@ export default function AuthScreen({ mode }: { mode: Mode }) {
         router.push(`/verify-email?email=${encodeURIComponent(email)}&from=${encodeURIComponent(destination)}`);
         return;
       }
+      if (d.requiresTwoStep) {
+        router.push(`/two-step/challenge?from=${encodeURIComponent(destination)}`);
+        return;
+      }
       router.push(destination);
       router.refresh();
     } catch (err) {
@@ -465,19 +469,20 @@ function Preview() {
           <EdgeMark className="mt-1 h-5 w-6 shrink-0" />
           <div className="flex-1 space-y-2 text-sm">
             <p className="text-muted">I found 5 rules. One question: how close counts as “at” the 20 EMA?</p>
+            {/* Every rule is a hard gate (decision, Daniel, 2026-12-01), so each shows how Edge checks it, not a tag. */}
             {[
-              ["Context", "London session only", "Hard gate"],
-              ["Context", "4H trend is up", "Hard gate"],
-              ["Entry", "Pullback to the 20 EMA", "Soft"],
-              ["Risk", "Max 1% risk per trade", "Hard gate"],
-              ["Risk", "Stop below the swing low", "Hard gate"],
-            ].map(([cat, rule, sev]) => (
+              ["Context", "London session only", "From the clock"],
+              ["Context", "4H trend is up", "On the chart"],
+              ["Entry", "Pullback to the 20 EMA", "On the chart"],
+              ["Risk", "Max 1% risk per trade", "Calculated"],
+              ["Risk", "Stop below the swing low", "Calculated"],
+            ].map(([cat, rule, how]) => (
               <div key={rule} className="flex items-center justify-between gap-3 border-t border-hr pt-2">
                 <span>
                   <span className="mr-2 text-xs text-muted">{cat}</span>
                   {rule}
                 </span>
-                <span className={`tag ${sev === "Soft" ? "tag-neutral" : "tag-pass"}`}>{sev}</span>
+                <span className="tag tag-neutral">{how}</span>
               </div>
             ))}
           </div>
