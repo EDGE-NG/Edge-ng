@@ -63,12 +63,18 @@ export default function NotificationsView({ email }: { email: string }) {
             <div className="min-w-0">
               <h4 className="text-sm font-semibold text-ink">Security alerts</h4>
               <p className="mt-1 text-[13px] text-muted">
-                New device sign-ins, password and two-step changes. These cannot be turned off.
+                Password, email and two-step login changes. {preview && "These can’t be turned off."}
               </p>
             </div>
             <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted">
-              <NotificationIcon name="lock" />
-              Always on
+              {preview ? (
+                <>
+                  <NotificationIcon name="lock" />
+                  Always on
+                </>
+              ) : (
+                "Coming soon"
+              )}
             </span>
           </li>
 
@@ -80,7 +86,7 @@ export default function NotificationsView({ email }: { email: string }) {
                   <h4 id={`notification-${id}`} className="text-sm font-semibold text-ink">{title}</h4>
                   <p id={`notification-${id}-description`} className="mt-1 text-[13px] text-muted">{description}</p>
                 </div>
-                {preview ? (
+                {preview && (
                   <button
                     type="button"
                     role="switch"
@@ -92,8 +98,6 @@ export default function NotificationsView({ email }: { email: string }) {
                   >
                     <NotificationIcon name={checked ? "switch-on" : "switch-off"} />
                   </button>
-                ) : (
-                  <span className="shrink-0 text-xs text-muted">Unavailable</span>
                 )}
               </li>
             );
@@ -104,7 +108,7 @@ export default function NotificationsView({ email }: { email: string }) {
       <p className="text-xs leading-relaxed text-muted">
         {preview
           ? "Preview only. Changes reset when you leave this tab and do not affect email delivery."
-          : "Email preferences will be available when delivery is connected."}
+          : "More email options are coming soon."}
         {" "}Manage chart alerts in{" "}
         <Link href="/app/alerts" className="font-medium text-accent hover:underline">Alerts</Link>.
       </p>
