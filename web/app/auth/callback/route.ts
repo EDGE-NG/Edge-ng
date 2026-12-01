@@ -98,5 +98,12 @@ export async function GET(req: Request) {
   // coming back within the grace period cancels a scheduled account deletion (PRD F13)
   const restored = await cancelScheduledDeletion(user.id);
   const destination = safeNext ?? (restored ? "/checklist?notice=deletion_cancelled" : "/checklist");
+
+  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (aal?.nextLevel === "aal2" && aal?.currentLevel === "aal1") {
+    return NextResponse.redirect(
+      new URL(`/two-step/challenge?from=${encodeURIComponent(destination)}`, origin)
+    );
+  }
   return NextResponse.redirect(new URL(destination, origin));
 }
