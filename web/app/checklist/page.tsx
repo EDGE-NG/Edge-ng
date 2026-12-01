@@ -9,35 +9,20 @@
  *   which opens the chat box again.
  *
  * URLs: /checklist (list, or chat box if none), /checklist?new=1 (chat box),
- * /checklist?c=<chatId> (one checklist's conversation).
+ * /checklist?new=1&example=N (chat box filled with example plan N),
+ * /checklist?c=<chatId> (one checklist's conversation). The sidebar's
+ * "Checklist" opens the Checklist page (/app/checklist, Task D1).
  */
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import EdgeMark from "../_components/edge-mark";
 import ChecklistCard from "./checklist-card";
+import { EXAMPLES } from "./examples";
 import Composer, { type ComposerHandle } from "./composer";
 import { IconCheck, IconMic, IconPlus, IconRetry } from "../_components/icons";
 import Sidebar, { MenuButton, useSidebar } from "../_components/sidebar";
 import { ThemeToggle } from "../_components/theme-toggle";
 import { PURPOSE_LABEL, type ChatSummaryWithEdge, type ChatView, type Message, type Rule } from "./types";
-
-const EXAMPLES = [
-  {
-    label: "London pullbacks on EURUSD",
-    text:
-      "I trade EURUSD in the London session only. I buy when the 4H trend is up and price pulls back to the 20 EMA, then I wait for a bullish engulfing candle on the 15m. My stop goes below the swing low, I never risk more than 1% and I need at least 1:2 risk to reward.",
-  },
-  {
-    label: "Asian range breakouts",
-    text:
-      "I trade breakouts of the Asian range on GBPJPY. I enter when a 15m candle closes outside the range, never within 30 minutes of red-folder news. Stop goes on the other side of the range and I take max 2 trades a day.",
-  },
-  {
-    label: "NAS100 daily swings",
-    text:
-      "Swing trades on NAS100 with the daily trend. I buy pullbacks to the 50 SMA when RSI is above 40 and skip Fridays. Risk 0.5% per trade, stop under the last higher low.",
-  },
-];
 
 const THINKING = ["Reading your plan…", "Pulling out your rules…", "Checking each rule against your words…"];
 
@@ -83,6 +68,7 @@ export default function ChecklistPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const prefill = useRef<string | null>(null);
   const { open: sideOpen, toggle: toggleSidebar, closeIfMobile } = useSidebar();
 
   const unauthorized = useCallback(async () => {
@@ -133,10 +119,21 @@ export default function ChecklistPage() {
       const q = new URLSearchParams(window.location.search);
       const c = q.get("c");
       if (c) await openChat(c);
-      else if (q.get("new")) setComposing(true);
+      else if (q.get("new")) {
+        setComposing(true);
+        // /checklist?new=1&example=N: an example picked on the Checklist page (Figma 42)
+        if (q.has("example")) prefill.current = EXAMPLES[Number(q.get("example"))]?.text ?? null;
+      }
       setLoading(false);
     })();
   }, [refreshChats, openChat]);
+
+  // Fill the chat box once it is on screen; the trader still reads and sends it.
+  useEffect(() => {
+    if (loading || !prefill.current) return;
+    composer.current?.setText(prefill.current);
+    prefill.current = null;
+  }, [loading]);
 
   useEffect(() => {
     if (!thinking) return;
@@ -163,14 +160,6 @@ export default function ChecklistPage() {
     setComposing(true);
     window.history.replaceState(null, "", "/checklist?new=1");
     requestAnimationFrame(() => composer.current?.focus());
-  }
-
-  /** Sidebar "Checklist": the list, or the chat box when there is none yet. */
-  function goToChecklists() {
-    leaveChat();
-    setComposing(false);
-    window.history.replaceState(null, "", "/checklist");
-    void refreshChats();
   }
 
   async function send(text: string, viaVoice: boolean, retry = false) {
@@ -295,7 +284,6 @@ export default function ChecklistPage() {
         user={user}
         open={sideOpen}
         onClose={() => toggleSidebar(false)}
-        onChecklist={goToChecklists}
         onSignOut={signOut}
       />
 
