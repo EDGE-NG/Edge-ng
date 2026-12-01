@@ -10,7 +10,8 @@
  *
  * URLs: /checklist (list, or chat box if none), /checklist?new=1 (chat box),
  * /checklist?new=1&example=N (chat box filled with example plan N),
- * /checklist?c=<chatId> (one checklist's conversation). The sidebar's
+ * /checklist?c=<chatId> (one checklist's conversation; once approved it shows
+ * the checklist with an Edit button, and &edit=1 opens the chat box). The sidebar's
  * "Checklist" opens the Checklist page (/app/checklist, Task D1).
  */
 import { useRouter } from "next/navigation";
@@ -19,7 +20,7 @@ import EdgeMark from "../_components/edge-mark";
 import ChecklistCard from "./checklist-card";
 import { EXAMPLES } from "./examples";
 import Composer, { type ComposerHandle } from "./composer";
-import { IconCheck, IconMic, IconPlus, IconRetry } from "../_components/icons";
+import { IconCheck, IconMic, IconPencil, IconPlus, IconRetry } from "../_components/icons";
 import Sidebar, { MenuButton, useSidebar } from "../_components/sidebar";
 import { ThemeToggle } from "../_components/theme-toggle";
 import { PURPOSE_LABEL, type ChatSummaryWithEdge, type ChatView, type Message, type Rule } from "./types";
@@ -60,6 +61,8 @@ export default function ChecklistPage() {
   const [chats, setChats] = useState<ChatSummaryWithEdge[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [composing, setComposing] = useState(false);
+  /** An approved checklist hides its conversation and chat box until the trader presses Edit. */
+  const [editing, setEditing] = useState(false);
   const [hour, setHour] = useState<number | null>(null);
   const [view, setView] = useState<ChatView | null>(null);
   const [pending, setPending] = useState<Message[]>([]);
@@ -105,6 +108,7 @@ export default function ChecklistPage() {
       }
       setView(await res.json());
       setActiveId(id);
+      setEditing(false);
       setComposing(false);
       setPending([]);
       window.history.replaceState(null, "", `/checklist?c=${id}`);
@@ -118,8 +122,11 @@ export default function ChecklistPage() {
       setHour(new Date().getHours());
       const q = new URLSearchParams(window.location.search);
       const c = q.get("c");
-      if (c) await openChat(c);
-      else if (q.get("new")) {
+      if (c) {
+        await openChat(c);
+        // /checklist?c=<id>&edit=1: "Edit checklist" on the Checklist page opens the chat box
+        if (q.get("edit")) setEditing(true);
+      } else if (q.get("new")) {
         setComposing(true);
         // /checklist?new=1&example=N: an example picked on the Checklist page (Figma 42)
         if (q.has("example")) prefill.current = EXAMPLES[Number(q.get("example"))]?.text ?? null;
@@ -274,7 +281,23 @@ export default function ChecklistPage() {
       : composing || !hasChecklist
         ? "compose"
         : "list";
-  const lastChecklistId = [...messages].reverse().find((m) => m.kind === "checklist")?.id;
+  const lastChecklist = [...messages].reverse().find((m) => m.kind === "checklist");
+  const lastChecklistId = lastChecklist?.id;
+  // Approved with no unapproved changes: show the checklist, not the conversation.
+  // The trader's words stay in the conversation; Edit opens it with the chat box.
+  const locked =
+    mode === "chat" &&
+    !editing &&
+    !pending.length &&
+    !!view?.draft &&
+    !view.draft.dirty &&
+    view.draft.approvedVersionNumber != null;
+  const shown = locked ? (lastChecklist ? [lastChecklist] : []) : messages;
+
+  function startEditing() {
+    setEditing(true);
+    requestAnimationFrame(() => composer.current?.focus());
+  }
   const { part, first } = greeting(user?.name, hour);
 
   return (
@@ -311,7 +334,7 @@ export default function ChecklistPage() {
             {hasChecklist && mode !== "compose" && mode !== "loading" && (
               <button type="button" onClick={createNew} className="create-btn shrink-0">
                 <IconPlus className="h-3.5 w-3.5" />
-                <span>Create new checklist</span>
+                New checklist
               </button>
             )}
           </div>
@@ -428,7 +451,7 @@ export default function ChecklistPage() {
           <>
             <div ref={scroller} className="flex-1 overflow-y-auto">
               <div className="mx-auto w-full max-w-[760px] space-y-7 px-4 py-8 sm:px-6" aria-live="polite">
-                {messages.map((m) =>
+                {shown.map((m) =>
                   m.role === "trader" ? (
                     <div key={m.id} className="flex justify-end fade-up">
                       <div className="max-w-[85%]">
@@ -501,15 +524,28 @@ export default function ChecklistPage() {
             <div className="shrink-0 px-4 pb-4 sm:px-6">
               <div className="mx-auto w-full max-w-[760px]">
                 {error && <p role="alert" className="mb-2 px-2 text-sm text-fail">{error}</p>}
-                <Composer
-                  ref={composer}
-                  onSend={(t, v) => send(t, v)}
-                  disabled={busy}
-                  placeholder={view?.draft ? "Answer a question, or ask for a change (e.g. “make rule 2 a hard gate”)" : "Describe your trading plan…"}
-                />
-                <p className="mt-2 text-center text-xs text-ink/60">
-                  Edge turns your words into rules. It never predicts markets or gives signals.
-                </p>
+                {locked ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-panel px-4 py-3">
+                    <p className="text-sm text-ink/80">
+                      Version {view?.draft?.approvedVersionNumber} is approved and locked. Edits create a new version.
+                    </p>
+                    <button type="button" className="btn btn-sm" onClick={startEditing}>
+                      <IconPencil /> Edit checklist
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <Composer
+                      ref={composer}
+                      onSend={(t, v) => send(t, v)}
+                      disabled={busy}
+                      placeholder={view?.draft ? "Answer a question, or ask for a change (e.g. “make rule 2 a hard gate”)" : "Describe your trading plan…"}
+                    />
+                    <p className="mt-2 text-center text-xs text-ink/60">
+                      Edge turns your words into rules. It never predicts markets or gives signals.
+                    </p>
+                  </>
+                )}
               </div>
             </div>
           </>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRuleViews, draftChanged, firstReading, readsLine } from "./checklist-view";
+import { buildRuleViews, compareDraft, draftChanged, firstReading, readsLine } from "./checklist-view";
 import type { Rule } from "./edge-builder";
 
 const rule = (item_key: string, text: string, over: Partial<Rule> = {}): Rule => ({
@@ -100,5 +100,36 @@ describe("draftChanged", () => {
     expect(draftChanged(active, [...active, row("risk", "Risk 1% or less")])).toBe(true);
     expect(draftChanged(active, [active[0]])).toBe(true);
     expect(draftChanged(active, [active[1], active[0]])).toBe(true);
+  });
+});
+
+describe("compareDraft", () => {
+  const withId = (r: Rule, id: string) => ({ ...r, id });
+  const active = [rule("trend", "4H trend is up", { category: "context" }), rule("ema", "Price pulls back to the 20 EMA"), rule("london", "Entry during the London session")];
+
+  it("marks nothing in the copy approval starts as the next draft", () => {
+    const d = compareDraft(active, active.map((r, i) => withId(r, `d${i}`)));
+    expect(d.rules.map((r) => r.change)).toEqual(["same", "same", "same"]);
+    expect(d.counts).toEqual({ changed: 0, added: 0, removed: 0 });
+  });
+
+  it("marks reworded and retagged rules Changed, new keys New, and lists removed rules (Figma 46)", () => {
+    const d = compareDraft(active, [
+      withId(active[0], "d0"),
+      withId(rule("ema", "Price pulls back to within 3 pips of the 20 EMA"), "d1"),
+      withId(rule("candle", "Entry candle closes above the previous candle high", { category: "confirmation" }), "d2"),
+    ]);
+    expect(d.rules.map((r) => [r.itemKey, r.change])).toEqual([
+      ["trend", "same"],
+      ["ema", "changed"],
+      ["candle", "new"],
+    ]);
+    expect(d.removed).toEqual([{ itemKey: "london", text: "Entry during the London session" }]);
+    expect(d.counts).toEqual({ changed: 1, added: 1, removed: 1 });
+  });
+
+  it("counts switching Hard gate and Preference as a change", () => {
+    const d = compareDraft(active, [withId({ ...active[0], hard_gate: false }, "d0"), withId(active[1], "d1"), withId(active[2], "d2")]);
+    expect(d.rules[0].change).toBe("changed");
   });
 });
