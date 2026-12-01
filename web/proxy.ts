@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isBillingPreviewEnabled } from "./lib/billing-preview";
 
 /**
  * Auth gate (Next 16 renamed middleware -> proxy).
@@ -57,6 +58,13 @@ export async function proxy(req: NextRequest) {
   if (PROTECTED.some((p) => pathname === p || pathname.startsWith(p + "/")) && !signedIn) {
     return redirect("/login");
   }
+  if (pathname === "/app/plans" && !isBillingPreviewEnabled()) {
+    // Return a 404 before the App Router starts streaming the page.
+    const notFound = NextResponse.rewrite(new URL("/404", req.url), { status: 404 });
+    for (const c of res.cookies.getAll()) notFound.cookies.set(c);
+    return notFound;
+  }
+
   if (AUTH_PAGES.includes(pathname) && signedIn) {
     return redirect("/checklist");
   }

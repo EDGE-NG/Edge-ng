@@ -46,6 +46,7 @@ OPENROUTER_API_KEY=
 TWELVE_DATA_API_KEY=
 
 # Optional
+BILLING_PREVIEW=
 GROQ_MODEL=
 GROQ_STT_MODEL=
 GROQ_VISION_MODEL=
@@ -67,6 +68,8 @@ ALERTS_EMAIL_FROM=
 ALERTS_MAX_MONITORS=
 APP_URL=
 ```
+
+Keep `BILLING_PREVIEW` blank on the live site. Set it to `1` in a test deployment to show the sample Plans and Billing screens. Local development shows the preview automatically.
 
 - `DATABASE_URL`: use the **Transaction pooler** connection string (port 6543) with the database password.
 - `SUPABASE_SERVICE_ROLE_KEY` gives full access: server only, never in a `NEXT_PUBLIC_` variable, never shared in chat.
