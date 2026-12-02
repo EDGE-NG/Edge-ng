@@ -85,7 +85,6 @@ export default function SettingsView({
   const router = useRouter();
   const [otherTab, setOtherTab] = useState<Exclude<SettingsTab, "billing">>("profile");
   const tab = showBilling ? "billing" : otherTab;
-  const useWideLayout = (showBilling && billingPreviewOn) || tab === "notifications";
 
   function selectTab(nextTab: SettingsTab) {
     if (nextTab === "billing") {
@@ -436,21 +435,21 @@ export default function SettingsView({
   const otherDevices = sessions.filter((s) => !s.isCurrent);
 
   return (
-    <AppFrame active="settings" title="Settings">
-      <div className={`mx-auto w-full px-4 py-8 sm:px-6 ${useWideLayout ? "max-w-[1180px] xl:px-10" : "max-w-[1040px]"}`}>
+    <AppFrame active="settings" title="Settings" stableScrollbar>
+      <div className="mx-auto w-full max-w-[1180px] px-4 py-8 sm:px-6 xl:px-10">
         {/* Page Header (Figma 76 / 79 / 87) */}
-        <header className={useWideLayout ? "mb-5" : "mb-7"}>
-          <h2 className={`font-semibold tracking-tight text-ink ${useWideLayout ? "text-[28px]" : "text-2xl"}`}>Settings</h2>
+        <header className="mb-5">
+          <h2 className="text-[28px] font-semibold tracking-tight text-ink">Settings</h2>
           <p className="mt-1 text-sm text-muted">
             Manage your account, security and how Edge contacts you.
           </p>
         </header>
 
-        <div className="grid gap-6 lg:grid-cols-[210px_1fr] lg:items-start">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[210px_minmax(0,1fr)] lg:items-start">
           {/* Left Navigation Tabs */}
           <nav
             aria-label="Settings sections"
-            className={`flex gap-1 pb-2 lg:flex-col lg:pb-0 ${useWideLayout ? "flex-wrap" : "overflow-x-auto scrollbar-none lg:overflow-visible"}`}
+            className="flex flex-wrap gap-1 pb-2 lg:flex-col lg:pb-0"
           >
             {TABS.map((t) => {
               const active = tab === t.id;
@@ -460,9 +459,9 @@ export default function SettingsView({
                   type="button"
                   onClick={() => selectTab(t.id)}
                   aria-current={active ? "page" : undefined}
-                  className={`flex shrink-0 cursor-pointer items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm transition ${
+                  className={`flex shrink-0 cursor-pointer items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition ${
                     active
-                      ? "bg-panel font-medium text-ink shadow-2xs ring-1 ring-line"
+                      ? "bg-panel text-ink shadow-2xs ring-1 ring-line"
                       : "text-muted hover:bg-panel/50 hover:text-ink"
                   }`}
                 >
@@ -474,11 +473,11 @@ export default function SettingsView({
           </nav>
 
           {/* Right Tab Content */}
-          <div className="min-w-0 space-y-6">
+          <div className="min-w-0 space-y-4">
             {/* Tab 1: Profile (Figma 76) */}
             {tab === "profile" && (
               <>
-                <section className="card p-6 sm:p-8">
+                <section className="card p-4 sm:px-6 sm:py-5">
                   <div>
                     <h3 className="text-base font-semibold text-ink">Profile</h3>
                     <p className="mt-0.5 text-xs text-muted">How you appear in Edge.</p>
@@ -687,7 +686,7 @@ export default function SettingsView({
                 </section>
 
                 {/* This device card (Figma 76) */}
-                <section className="card p-6 sm:p-7">
+                <section className="card p-4 sm:px-6 sm:py-5">
                   <h3 className="text-base font-semibold text-ink">This device</h3>
                   <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
@@ -739,7 +738,7 @@ export default function SettingsView({
                   </div>
                 )}
 
-                <section className="card p-6 sm:p-8">
+                <section className="card p-4 sm:px-6 sm:py-5">
                   <div>
                     <h3 className="text-base font-semibold text-ink">Sign in</h3>
                     <p className="mt-0.5 text-xs text-muted">
@@ -818,7 +817,7 @@ export default function SettingsView({
                 </section>
 
                 {/* Active Devices & Sessions (moved to Security tab per M5 / Figma 87) */}
-                <section className="card p-6 sm:p-8" aria-labelledby="signout-title">
+                <section className="card p-4 sm:px-6 sm:py-5" aria-labelledby="signout-title">
                   <div className="flex flex-col gap-4 border-b border-line pb-5 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2.5">
@@ -952,7 +951,7 @@ export default function SettingsView({
             {tab === "billing" && (billingPreviewOn ? (
               <BillingView key={billingPreview} preview={billingPreview} period={billingPeriod} />
             ) : (
-              <section className="card p-6 sm:p-8">
+              <section className="card p-4 sm:px-6 sm:py-5">
                 <h3 className="text-base font-semibold text-ink">Plan and billing</h3>
                 <p className="mt-1 text-xs text-muted">
                   Current membership plan and feature access.
@@ -1005,7 +1004,7 @@ export default function SettingsView({
             {/* Tab 5: Data and privacy (Figma 79) */}
             {tab === "privacy" && (
               <>
-                <section className="card p-6 sm:p-8">
+                <section className="card p-4 sm:px-6 sm:py-5">
                   <h3 className="text-base font-semibold text-ink">Your data</h3>
 
                   <div className="mt-5 divide-y divide-line">
@@ -1035,7 +1034,7 @@ export default function SettingsView({
                   </div>
                 </section>
 
-                <section className="card border-fail/30 bg-err-bg/15 p-6 sm:p-8">
+                <section className="card border-fail/30 bg-err-bg/15 p-4 sm:px-6 sm:py-5">
                   <h3 className="text-base font-semibold text-ink">Delete account</h3>
                   <p className="mt-1 text-xs text-muted">
                     Deletes your journal, checklists and examples after 14 days. You can cancel during that time.

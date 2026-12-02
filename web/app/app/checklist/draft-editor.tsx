@@ -13,12 +13,13 @@
  * version.
  */
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { IconPencil, IconPlus, IconTrash, IconX } from "../../_components/icons";
 import { toast } from "../../_components/toaster";
 import { handleSessionExpired } from "@/lib/client-auth";
 import type { ChecklistView, DraftRuleView, DraftView } from "@/lib/checklist-view";
 import { GROUP_LABEL, GROUP_ORDER, chatHref } from "./shared";
+import { useDialogFocus } from "./use-dialog-focus";
 
 const CHANGE_TAG: Record<DraftRuleView["change"], string | null> = { same: null, changed: "Changed", new: "New" };
 
@@ -281,6 +282,8 @@ export function ConfirmDialog({
   busy?: boolean;
   confirmDisabled?: boolean;
 }) {
+  const box = useRef<HTMLDivElement>(null);
+  useDialogFocus(box);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCancel();
     window.addEventListener("keydown", onKey);
@@ -292,6 +295,8 @@ export function ConfirmDialog({
       onMouseDown={(e) => e.target === e.currentTarget && onCancel()}
     >
       <div
+        ref={box}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
