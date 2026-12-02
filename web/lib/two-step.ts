@@ -41,3 +41,21 @@ export async function getMfaStatus(
     twoStep: settings.two_step ?? {},
   };
 }
+
+const FRESH_TOTP_WINDOW_SECONDS = 5 * 60;
+
+/**
+ * Returns true only when the session is at aal2 AND a TOTP code was verified
+ * within the last 5 minutes. Prevents a stale signed-in session from changing
+ * the authenticator or regenerating backup codes without a fresh code.
+ */
+export async function hasFreshTotpAal2(supabase: SupabaseClient): Promise<boolean> {
+  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  const totpAt = Math.max(
+    0,
+    ...(aal?.currentAuthenticationMethods ?? [])
+      .filter((m): m is { method: string; timestamp: number } => typeof m === "object" && m !== null && m.method === "totp")
+      .map((m) => m.timestamp)
+  );
+  return aal?.currentLevel === "aal2" && Date.now() / 1000 - totpAt < FRESH_TOTP_WINDOW_SECONDS;
+}

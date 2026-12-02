@@ -24,7 +24,13 @@ import {
   IconX,
 } from "../../_components/icons";
 import NotificationsView from "./notifications-view";
-import { ChangeEmailModal, ChangePasswordModal, ConfirmItIsYouModal } from "./security-modals";
+import {
+  BackupCodesModal,
+  ChangeAuthenticatorModal,
+  ChangeEmailModal,
+  ChangePasswordModal,
+  ConfirmItIsYouModal,
+} from "./security-modals";
 import { toast } from "../../_components/toaster";
 import { applyTheme, getStoredTheme, type Theme } from "../../_components/theme-toggle";
 import {
@@ -125,12 +131,43 @@ export default function SettingsView({
   // Export State
   const [exporting, setExporting] = useState(false);
 
-  // Change Password Flow State (Task M6: Figma 80, 82, 83)
+  // Change Password & M8 Security Tab Flow State
   const [isGoogle, setIsGoogle] = useState(false);
-  const [showReauthModal, setShowReauthModal] = useState(false);
+  const [reauthPurpose, setReauthPurpose] = useState<null | "password" | "authenticator" | "backup-codes">(null);
   const [showChangePwModal, setShowChangePwModal] = useState(false);
+  const [showChangeAuthModal, setShowChangeAuthModal] = useState(false);
+  const [showBackupCodesModal, setShowBackupCodesModal] = useState(false);
   const [verifiedPassword, setVerifiedPassword] = useState("");
   const [passwordChangedBanner, setPasswordChangedBanner] = useState(false);
+  const [mfaStatus, setMfaStatus] = useState<{
+    authenticatorOn: boolean;
+    remainingCodes: number | null;
+    totalCodes: number | null;
+  }>({
+    authenticatorOn: false,
+    remainingCodes: null,
+    totalCodes: null,
+  });
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/auth/mfa/status");
+        if (res.ok && alive) {
+          const data = await res.json();
+          setMfaStatus({
+            authenticatorOn: Boolean(data.authenticatorOn),
+            remainingCodes: typeof data.remainingCodes === "number" ? data.remainingCodes : 0,
+            totalCodes: typeof data.totalCodes === "number" ? data.totalCodes : 0,
+          });
+        }
+      } catch {}
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // Change Email Flow State (Task M7: Figma 81)
   const [showChangeEmailModal, setShowChangeEmailModal] = useState(false);
@@ -731,7 +768,7 @@ export default function SettingsView({
                           type="button"
                           onClick={() => {
                             setVerifiedPassword("");
-                            setShowReauthModal(true);
+                            setReauthPurpose("password");
                           }}
                           className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface px-3.5 text-xs font-medium text-ink transition hover:bg-panel"
                         >
@@ -740,16 +777,41 @@ export default function SettingsView({
                       )}
                     </div>
 
+                    <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <div className="text-sm font-medium text-ink">Authenticator app</div>
+                        <p className="text-xs text-muted">Codes come from the app on your phone.</p>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <span className="rounded-full border border-pass/30 bg-pass-bg px-2.5 py-0.5 text-[11px] font-medium text-pass">
+                          {mfaStatus.authenticatorOn ? "On" : "Required"}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setReauthPurpose("authenticator")}
+                          className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface px-3.5 text-xs font-medium text-ink transition hover:bg-panel"
+                        >
+                          Change authenticator
+                        </button>
+                      </div>
+                    </div>
+
                     <div className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
                       <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-medium text-ink">Two-step login</span>
-                          <span className="rounded-full border border-line bg-surface px-2 py-0.5 text-[11px] font-medium text-muted">
-                            Coming soon
-                          </span>
-                        </div>
-                        <p className="text-xs text-muted">Extra protection with an authenticator app and backup codes.</p>
+                        <div className="text-sm font-medium text-ink">Backup codes</div>
+                        {mfaStatus.remainingCodes !== null && mfaStatus.totalCodes !== null && (
+                          <p className="text-xs text-muted">
+                            {mfaStatus.remainingCodes} of {mfaStatus.totalCodes} codes left. Each one works once.
+                          </p>
+                        )}
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => setReauthPurpose("backup-codes")}
+                        className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface px-3.5 text-xs font-medium text-ink transition hover:bg-panel"
+                      >
+                        View codes
+                      </button>
                     </div>
                   </div>
                 </section>
@@ -1066,15 +1128,44 @@ export default function SettingsView({
         )}
 
         {/* Confirm It Is You Modal (Figma 82) */}
-        {showReauthModal && (
+        {reauthPurpose && (
           <ConfirmItIsYouModal
             isGoogle={isGoogle}
-            onClose={() => setShowReauthModal(false)}
+            onClose={() => setReauthPurpose(null)}
             onConfirmed={(pw) => {
-              setVerifiedPassword(pw);
-              setShowReauthModal(false);
-              setShowChangePwModal(true);
+              const purpose = reauthPurpose;
+              setReauthPurpose(null);
+              if (purpose === "password") {
+                setVerifiedPassword(pw);
+                setShowChangePwModal(true);
+              } else if (purpose === "authenticator") {
+                setShowChangeAuthModal(true);
+              } else if (purpose === "backup-codes") {
+                setShowBackupCodesModal(true);
+              }
             }}
+          />
+        )}
+
+        {/* Set Up a New Authenticator Modal (Figma 86) */}
+        {showChangeAuthModal && (
+          <ChangeAuthenticatorModal
+            onClose={() => setShowChangeAuthModal(false)}
+            onChanged={() => {
+              setShowChangeAuthModal(false);
+              setMfaStatus((prev) => ({ ...prev, authenticatorOn: true }));
+              toast.success("Authenticator app updated. Your old authenticator is no longer active.");
+            }}
+          />
+        )}
+
+        {/* Backup Codes Modal (Figma 84 & 85) */}
+        {showBackupCodesModal && (
+          <BackupCodesModal
+            onClose={() => setShowBackupCodesModal(false)}
+            onUpdated={(remaining, total) =>
+              setMfaStatus((prev) => ({ ...prev, remainingCodes: remaining, totalCodes: total }))
+            }
           />
         )}
 
