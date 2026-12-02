@@ -36,7 +36,10 @@ export async function GET() {
     }
 
     for (const stale of totpFactors.filter((f) => f.status !== "verified")) {
-      await supabase.auth.mfa.unenroll({ factorId: stale.id }).catch(() => {});
+      const { error: staleErr } = await supabase.auth.mfa.unenroll({ factorId: stale.id });
+      if (staleErr) {
+        console.warn("[mfa-setup] stale unenroll failed:", staleErr);
+      }
     }
 
     const { data, error } = await supabase.auth.mfa.enroll({

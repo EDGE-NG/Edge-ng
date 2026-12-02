@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { IconCheckCircle, IconX } from "../../_components/icons";
 import { handleSessionExpired } from "@/lib/client-auth";
 
@@ -800,6 +800,11 @@ export function BackupCodesModal({
   const [total, setTotal] = useState(8);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
+  const onUpdatedRef = useRef(onUpdated);
+
+  useEffect(() => {
+    onUpdatedRef.current = onUpdated;
+  }, [onUpdated]);
 
   useEffect(() => {
     let alive = true;
@@ -816,7 +821,7 @@ export function BackupCodesModal({
           setCodes(data.codes || []);
           setRemaining(data.remaining ?? 0);
           setTotal(data.total ?? 8);
-          onUpdated(data.remaining ?? 0, data.total ?? 8);
+          onUpdatedRef.current(data.remaining ?? 0, data.total ?? 8);
         }
       } catch (err) {
         if (alive) setError(err instanceof Error ? err.message : "Could not load backup codes.");
@@ -827,7 +832,7 @@ export function BackupCodesModal({
     return () => {
       alive = false;
     };
-  }, [onUpdated]);
+  }, []);
 
   async function handleCopy() {
     const unused = codes.filter((c) => !c.used).map((c) => c.code);

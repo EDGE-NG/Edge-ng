@@ -33,7 +33,10 @@ export async function POST(req: Request) {
   if (body.action === "start") {
     const { data: list } = await supabase.auth.mfa.listFactors();
     for (const stale of (list?.totp ?? []).filter((f) => f.status !== "verified")) {
-      await supabase.auth.mfa.unenroll({ factorId: stale.id }).catch(() => {});
+      const { error: staleErr } = await supabase.auth.mfa.unenroll({ factorId: stale.id });
+      if (staleErr) {
+        console.warn("[mfa-change-authenticator] stale unenroll failed:", staleErr);
+      }
     }
 
     const res = await supabase.auth.mfa.enroll({
@@ -89,10 +92,24 @@ export async function POST(req: Request) {
   }
 
   // Unenroll older TOTP factors so the old authenticator stops working immediately
-  const { data: list } = await supabase.auth.mfa.listFactors();
+  const { data: list, error: listErr } = await supabase.auth.mfa.listFactors();
+  if (listErr) {
+    console.error("[mfa-change-authenticator] listFactors after verify failed:", listErr);
+    return NextResponse.json(
+      { error: "Your new authenticator is set up, but we couldn't remove the old one. Try again." },
+      { status: 500 }
+    );
+  }
   for (const f of list?.totp ?? []) {
     if (f.id !== factorId) {
-      await supabase.auth.mfa.unenroll({ factorId: f.id }).catch(() => {});
+      const { error: unenrollErr } = await supabase.auth.mfa.unenroll({ factorId: f.id });
+      if (unenrollErr) {
+        console.error("[mfa-change-authenticator] unenroll old factor failed:", unenrollErr);
+        return NextResponse.json(
+          { error: "Your new authenticator is set up, but we couldn't remove the old one. Try again." },
+          { status: 500 }
+        );
+      }
     }
   }
 

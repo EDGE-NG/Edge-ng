@@ -140,10 +140,14 @@ export default function SettingsView({
   const [showBackupCodesModal, setShowBackupCodesModal] = useState(false);
   const [verifiedPassword, setVerifiedPassword] = useState("");
   const [passwordChangedBanner, setPasswordChangedBanner] = useState(false);
-  const [mfaStatus, setMfaStatus] = useState<{ authenticatorOn: boolean; remainingCodes: number; totalCodes: number }>({
-    authenticatorOn: true,
-    remainingCodes: 8,
-    totalCodes: 8,
+  const [mfaStatus, setMfaStatus] = useState<{
+    authenticatorOn: boolean;
+    remainingCodes: number | null;
+    totalCodes: number | null;
+  }>({
+    authenticatorOn: false,
+    remainingCodes: null,
+    totalCodes: null,
   });
 
   useEffect(() => {
@@ -155,8 +159,8 @@ export default function SettingsView({
           const data = await res.json();
           setMfaStatus({
             authenticatorOn: Boolean(data.authenticatorOn),
-            remainingCodes: data.remainingCodes ?? 8,
-            totalCodes: data.totalCodes ?? 8,
+            remainingCodes: typeof data.remainingCodes === "number" ? data.remainingCodes : 0,
+            totalCodes: typeof data.totalCodes === "number" ? data.totalCodes : 0,
           });
         }
       } catch {}
@@ -796,9 +800,11 @@ export default function SettingsView({
                     <div className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
                       <div>
                         <div className="text-sm font-medium text-ink">Backup codes</div>
-                        <p className="text-xs text-muted">
-                          {mfaStatus.remainingCodes} of {mfaStatus.totalCodes} codes left. Each one works once.
-                        </p>
+                        {mfaStatus.remainingCodes !== null && mfaStatus.totalCodes !== null && (
+                          <p className="text-xs text-muted">
+                            {mfaStatus.remainingCodes} of {mfaStatus.totalCodes} codes left. Each one works once.
+                          </p>
+                        )}
                       </div>
                       <button
                         type="button"
