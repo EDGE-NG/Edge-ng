@@ -1,5 +1,7 @@
 "use client";
 
+import NoticeBanner from "../../../_components/notice-banner";
+
 /**
  * Add an example from a rule (Task D4, Figma 44; PR-EV-1, PR-EV-3).
  *
@@ -231,11 +233,7 @@ export default function AddExample({
         )}
 
         <p className="mt-4 text-sm text-maybe">Hide account numbers before you upload.</p>
-        {error && (
-          <p role="alert" className="mt-3 text-sm text-fail">
-            {error}
-          </p>
-        )}
+        {error && <NoticeBanner tone="error" className="mt-3">{error}</NoticeBanner>}
 
         <div className="mt-5 grid grid-cols-2 gap-3">
           <button type="button" className="btn" onClick={() => void cancel()} disabled={busy !== ""}>

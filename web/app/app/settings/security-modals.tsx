@@ -1,5 +1,6 @@
 "use client";
 
+import NoticeBanner from "../../_components/notice-banner";
 import Link from "next/link";
 import { useState } from "react";
 import { IconCheckCircle, IconX } from "../../_components/icons";
@@ -160,9 +161,7 @@ export function ConfirmItIsYouModal({
             </div>
 
             {error && (
-              <p role="alert" className="rounded-xl border border-fail/40 bg-err-bg px-3 py-2 text-xs text-fail">
-                {error}
-              </p>
+              <NoticeBanner tone="error">{error}</NoticeBanner>
             )}
 
             <div className="flex justify-end gap-2.5 pt-2">
@@ -371,9 +370,7 @@ export function ChangePasswordModal({
           </div>
 
           {error && (
-            <p role="alert" className="rounded-xl border border-fail/40 bg-err-bg px-3 py-2 text-xs text-fail">
-              {error}
-            </p>
+            <NoticeBanner tone="error">{error}</NoticeBanner>
           )}
 
           <div className="flex justify-end gap-2.5 pt-2">
@@ -640,9 +637,7 @@ export function ChangeEmailModal({
               </div>
 
               {error && (
-                <p role="alert" className="rounded-xl border border-fail/40 bg-err-bg px-3 py-2 text-xs text-fail">
-                  {error}
-                </p>
+                <NoticeBanner tone="error">{error}</NoticeBanner>
               )}
 
               <div className="flex justify-end gap-2.5 pt-2">
@@ -719,15 +714,11 @@ export function ChangeEmailModal({
             </div>
 
             {resendNotice && (
-              <p role="status" className="rounded-xl border border-accent/40 bg-pass-bg px-3.5 py-2 text-xs text-accent">
-                {resendNotice}
-              </p>
+              <NoticeBanner tone="success">{resendNotice}</NoticeBanner>
             )}
 
             {error && (
-              <p role="alert" className="rounded-xl border border-fail/40 bg-err-bg px-3 py-2 text-xs text-fail">
-                {error}
-              </p>
+              <NoticeBanner tone="error">{error}</NoticeBanner>
             )}
 
             <div className="pt-1 text-center">

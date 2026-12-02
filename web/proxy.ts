@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isBillingPreviewEnabled } from "./lib/billing-preview";
+import { isMaintenanceEnabled } from "./lib/maintenance";
 
 /**
  * Auth gate (Next 16 renamed middleware -> proxy).
@@ -16,11 +17,24 @@ const AUTH_PAGES = ["/login", "/signup"];
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  const protectedRoute = PROTECTED.some((path) => pathname === path || pathname.startsWith(path + "/"));
+  const authPage = AUTH_PAGES.includes(pathname);
+
+  const maintenance = isMaintenanceEnabled();
+  if (pathname === "/maintenance") {
+    return maintenance ? NextResponse.next() : NextResponse.redirect(new URL("/", req.url));
+  }
+  if (maintenance) {
+    return NextResponse.rewrite(new URL("/maintenance", req.url), {
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
 
   // the chat moved to /checklist; keep old links working
   if (pathname === "/chat") {
     return NextResponse.redirect(new URL("/checklist" + req.nextUrl.search, req.url));
   }
+  if (!protectedRoute && !authPage) return NextResponse.next();
 
   let res = NextResponse.next({ request: req });
   let signedIn = false;
@@ -61,7 +75,7 @@ export async function proxy(req: NextRequest) {
     return r;
   };
 
-  if (PROTECTED.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
+  if (protectedRoute) {
     if (!signedIn) {
       return redirect("/login");
     }
@@ -77,12 +91,15 @@ export async function proxy(req: NextRequest) {
     return notFound;
   }
 
-  if (AUTH_PAGES.includes(pathname) && signedIn) {
+  if (authPage && signedIn) {
     return redirect(needsMfa ? "/two-step/challenge" : "/checklist");
   }
   return res;
 }
 
 export const config = {
-  matcher: ["/app/:path*", "/checklist/:path*", "/checklist", "/chat", "/login", "/signup"],
+  matcher: [
+    "/", "/app/:path*", "/checklist/:path*", "/chat", "/login", "/signup",
+    "/forgot-password", "/reset-password", "/verify-email", "/two-step/:path*", "/maintenance",
+  ],
 };

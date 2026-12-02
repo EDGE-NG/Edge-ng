@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import NoticeBanner from "../_components/notice-banner";
 import AppFrame from "../_components/app-frame";
 import {
   IconAlertCircle,
@@ -103,7 +104,7 @@ export default function DashboardView() {
         if (alive) setData(body);
       } catch (err) {
         console.error("Failed to load the dashboard", err);
-        if (alive) toast.error("Couldn't load your dashboard. Check your connection and try again.");
+        if (alive) toast.error("We could not load your dashboard. Check your connection and try again.");
       } finally {
         if (alive) setLoading(false);
       }
@@ -149,18 +150,11 @@ export default function DashboardView() {
         ) : (
           <div className={`space-y-4 transition-opacity ${loading ? "opacity-60" : ""}`} aria-busy={loading}>
             {data.tradesToConfirm > 0 && (
-              <Link
-                href="/app/journal"
-                className="flex items-center justify-between gap-3 rounded-xl border border-maybe/45 bg-warn-bg/40 px-4 py-3 text-sm text-ink transition hover:bg-warn-bg/60"
-              >
-                <span className="flex items-center gap-2.5">
-                  <IconAlertCircle className="h-4 w-4 text-maybe" />
-                  {data.tradesToConfirm === 1
-                    ? "1 trade reached its stop loss or take profit. Confirm how it ended."
-                    : `${data.tradesToConfirm} trades reached their stop loss or take profit. Confirm how they ended.`}
-                </span>
-                <IconChevronRight className="h-4 w-4 text-muted" />
-              </Link>
+              <NoticeBanner tone="warning" action={<Link href="/app/journal">Confirm outcome</Link>}>
+                {data.tradesToConfirm === 1
+                  ? "1 trade reached its stop loss or take profit."
+                  : `${data.tradesToConfirm} trades reached their stop loss or take profit.`}
+              </NoticeBanner>
             )}
             {/* Stat cards */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

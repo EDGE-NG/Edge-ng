@@ -47,6 +47,8 @@ TWELVE_DATA_API_KEY=
 
 # Optional
 BILLING_PREVIEW=
+EDGE_MAINTENANCE=
+EDGE_MAINTENANCE_UNTIL=
 GROQ_MODEL=
 GROQ_STT_MODEL=
 GROQ_VISION_MODEL=
@@ -70,6 +72,8 @@ APP_URL=
 ```
 
 Keep `BILLING_PREVIEW` blank on the live site. Set it to `1` in a test deployment to show the sample Plans and Billing screens. Local development shows the preview automatically.
+
+Set `EDGE_MAINTENANCE` to `1` on the web deployment to show the maintenance page on the home, sign-in, and app routes. `EDGE_MAINTENANCE_UNTIL` is an optional ISO 8601 timestamp with a time zone. Edge shows the estimate in West Africa Time. Clear the flag and restart or redeploy to reopen those routes.
 
 - `DATABASE_URL`: use the **Transaction pooler** connection string (port 6543) with the database password.
 - `SUPABASE_SERVICE_ROLE_KEY` gives full access: server only, never in a `NEXT_PUBLIC_` variable, never shared in chat.

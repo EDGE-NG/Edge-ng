@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import "./system-page.css";
 
 export default function SystemPage({
@@ -6,14 +6,19 @@ export default function SystemPage({
   description,
   emblem,
   reference,
+  footer,
+  fullWidthAction = false,
   children,
 }: {
   title: string;
   description: string;
   emblem: ReactNode;
   reference?: ReactNode;
+  footer?: ReactNode;
+  fullWidthAction?: boolean;
   children: ReactNode;
 }) {
+  const titleId = useId();
   return (
     <main className="system-page">
       <div className="system-page-logo">
@@ -24,12 +29,13 @@ export default function SystemPage({
         </span>
         Edge
       </div>
-      <section className="system-page-card" aria-labelledby="system-page-title">
+      <section className="system-page-card" aria-labelledby={titleId}>
         {emblem}
-        <h1 id="system-page-title">{title}</h1>
+        <h1 id={titleId}>{title}</h1>
         <p className="system-page-description">{description}</p>
         {reference}
-        <div className="system-page-actions">{children}</div>
+        <div className={`system-page-actions${fullWidthAction ? " system-page-actions-wide" : ""}`}>{children}</div>
+        {footer}
       </section>
     </main>
   );

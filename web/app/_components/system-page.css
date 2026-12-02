@@ -11,6 +11,8 @@
   --system-accent-dim: #244a33;
   --system-error: #241210;
   --system-error-line: #5a2823;
+  --system-maintenance: #0c1f15;
+  --system-maintenance-line: #1c4a2e;
 
   position: relative;
   display: grid;
@@ -34,6 +36,8 @@ html[data-theme="light"] .system-page {
   --system-accent-dim: #b9dcc6;
   --system-error: #fdeeec;
   --system-error-line: #f2c3bd;
+  --system-maintenance: #e8f5ec;
+  --system-maintenance-line: #bfe3cb;
 }
 
 .system-page-logo {
@@ -109,13 +113,41 @@ html[data-theme="light"] .system-page {
   background: var(--system-error);
 }
 
-.system-page .system-icon-light,
-html[data-theme="light"] .system-page .system-icon-dark {
-  display: none;
+.system-page-offline-icon {
+  border-color: var(--system-outline);
+  background: var(--system-raised);
 }
 
-html[data-theme="light"] .system-page .system-icon-light {
-  display: block;
+.system-page-maintenance-icon {
+  border-color: var(--system-maintenance-line);
+  background: var(--system-maintenance);
+}
+
+.system-page-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--system-muted);
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.system-page-status img {
+  flex: none;
+}
+
+.system-offline-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--color-bg);
+  overscroll-behavior: contain;
 }
 
 .system-page-reference {
@@ -150,6 +182,15 @@ html[data-theme="light"] .system-page .system-icon-light {
   justify-content: center;
   gap: 12px;
   padding-top: 8px;
+}
+
+.system-page-actions-wide {
+  width: 100%;
+  padding-top: 0;
+}
+
+.system-page-actions-wide .system-page-button {
+  width: 100%;
 }
 
 .system-page .system-page-button {

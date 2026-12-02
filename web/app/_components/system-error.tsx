@@ -1,22 +1,13 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useState, useTransition } from "react";
 import SystemPage from "./system-page";
+import ThemedIcon from "./themed-icon";
 
 export type SystemErrorProps = {
   error: unknown;
   retry: () => void;
 };
-
-function ErrorIcon({ name, size }: { name: "alert" | "copy" | "refresh"; size: number }) {
-  return (
-    <>
-      <Image className="system-icon-dark" src={`/system/${name}-dark.svg`} width={size} height={size} alt="" />
-      <Image className="system-icon-light" src={`/system/${name}-light.svg`} width={size} height={size} alt="" />
-    </>
-  );
-}
 
 export default function SystemError({ error, retry }: SystemErrorProps) {
   const digest = error instanceof Error && "digest" in error && typeof error.digest === "string"
@@ -56,7 +47,7 @@ export default function SystemError({ error, retry }: SystemErrorProps) {
     <SystemPage
       title="Something went wrong"
       description="We could not load this page. If the problem continues, share the reference code when you report it."
-      emblem={<div className="system-page-alert"><ErrorIcon name="alert" size={28} /></div>}
+      emblem={<div className="system-page-alert"><ThemedIcon src="/system/alert" size={28} /></div>}
       reference={
         <button
           type="button"
@@ -66,7 +57,7 @@ export default function SystemError({ error, retry }: SystemErrorProps) {
           onClick={copyReference}
         >
           <span>{copyMessage || "Reference"}{"\u00a0\u00a0"}{reference}</span>
-          <ErrorIcon name="copy" size={14} />
+          <ThemedIcon src="/system/copy" size={14} />
         </button>
       }
     >
@@ -78,7 +69,7 @@ export default function SystemError({ error, retry }: SystemErrorProps) {
         onClick={() => startRetry(retry)}
         disabled={retrying}
       >
-        <ErrorIcon name="refresh" size={18} />
+        <ThemedIcon src="/system/refresh" size={18} />
         {retrying ? "Trying again…" : "Try again"}
       </button>
     </SystemPage>

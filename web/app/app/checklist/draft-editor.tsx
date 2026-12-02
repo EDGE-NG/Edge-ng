@@ -12,6 +12,7 @@
  * words (REQ-LLM-3). Discard draft puts the draft back to a copy of the active
  * version.
  */
+import { messages } from "@/lib/messages";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { IconPencil, IconPlus, IconTrash, IconX } from "../../_components/icons";
@@ -69,11 +70,11 @@ export function DraftEditor({
         body: JSON.stringify({ items: rules.map((r) => ({ id: r.id, text: r.text, category: r.category })) }),
       });
       if (res.status === 401) return handleSessionExpired();
-      if (!res.ok) throw await failure(res, "We could not save that. Try again.");
+      if (!res.ok) throw await failure(res, messages.saveFailed);
       await onChanged();
       if (done) toast.success(done);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "We could not save that. Try again.");
+      toast.error(err instanceof Error ? err.message : messages.saveFailed);
     } finally {
       setBusy(false);
     }
@@ -97,7 +98,7 @@ export function DraftEditor({
       await onChanged();
       setDiscarding(false);
       onDone();
-      toast.success(`Draft discarded. Version ${activeNumber} is unchanged.`);
+      toast.success(`Draft discarded. Edge still uses version ${activeNumber} for new checks.`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "We could not discard the draft. Try again.");
     } finally {

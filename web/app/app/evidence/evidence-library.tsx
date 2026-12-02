@@ -1,5 +1,8 @@
 "use client";
 
+import NoticeBanner from "../../_components/notice-banner";
+import { messages } from "@/lib/messages";
+
 /**
  * Evidence library (PRD 4.3, F4): show Edge what each rule looks like on a
  * chart. 1 to 6 images per rule, each marked valid or invalid, read by Edge
@@ -169,7 +172,7 @@ export default function EvidenceLibrary() {
       }
     >
       <div className="mx-auto w-full max-w-[980px] px-4 py-8 sm:px-6">
-        {error && <p role="alert" className="mb-4 text-sm text-fail">{error}</p>}
+        {error && <NoticeBanner tone="error" className="mb-4">{error}</NoticeBanner>}
         {!lists ? (
           <p className="text-sm text-muted">Loading your evidence…</p>
         ) : !list ? (
@@ -549,6 +552,9 @@ function EvidenceDialog({
         <div className="mt-5 grid gap-6 md:grid-cols-[1.25fr_1fr]">
           {/* image side */}
           <div>
+            {dialog.mode === "new" && busy === "upload" && (
+              <NoticeBanner tone="info">{messages.readingChart}</NoticeBanner>
+            )}
             {dialog.mode === "new" ? (
               <label
                 className={`flex aspect-[4/3] w-full cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border border-dashed text-center ${
@@ -667,7 +673,7 @@ function EvidenceDialog({
                 disabled={!file || !polarity || busy !== ""}
                 onClick={() => upload()}
               >
-                {busy === "upload" ? "Edge is reading your chart…" : "Add and let Edge read it"}
+                {busy === "upload" ? "Reading chart…" : "Add and let Edge read it"}
               </button>
             ) : (
               image && (
@@ -791,7 +797,7 @@ function EvidenceDialog({
             )}
 
             {busy === "upload" && image && <p className="text-sm text-muted">Edge is reading the new image…</p>}
-            {error && <p role="alert" className="text-sm text-fail">{error}</p>}
+            {error && <NoticeBanner tone="error">{error}</NoticeBanner>}
           </div>
         </div>
       </div>

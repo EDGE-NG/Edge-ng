@@ -13,6 +13,10 @@
  */
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { messages } from "@/lib/messages";
+import NoticeBanner from "../../_components/notice-banner";
+import { toast } from "../../_components/toaster";
 import { Cross, STATUS_TEXT, STATUS_TONE, StatusDot, Tick, type DotState } from "./marks";
 import { TF_LABEL, timeframeOf, type Decision, type OverrideAllowance, type RuleView, type TicketDraft, type Timeframe, type View } from "./types";
 
@@ -200,6 +204,10 @@ export default function CheckDialog({
           </button>
         </div>
 
+        {!decision && phase === "checking" && view.rules.some((rule) => rule.mode === "chart") && (
+          <NoticeBanner tone="info" className="mx-[22px] mt-2.5">{messages.readingChart}</NoticeBanner>
+        )}
+
         <div className="mx-[22px] mt-2.5 mb-1 flex items-center gap-2.5 text-xs text-muted" aria-live="polite">
           <span>{finished ? (elapsed != null ? `Checked in ${elapsed.toFixed(1)} s` : "Checked") : phase === "ask" ? "A quick question first" : "Checking rule by rule"}</span>
           <span className="h-1 flex-1 overflow-hidden rounded-full bg-panel">
@@ -238,12 +246,9 @@ export default function CheckDialog({
         </ul>
 
         {error && (
-          <div className="mx-[22px] mt-2 rounded-xl border border-fail/40 bg-err-bg px-4 py-3 text-sm text-fail" role="alert">
-            {error}
-            {phase === "error" && (
+          <NoticeBanner tone="error" className="mx-[22px] mt-2" action={phase === "error" && (
               <button
                 type="button"
-                className="ml-2 underline"
                 onClick={() => {
                   requested.current = false;
                   idem.current = crypto.randomUUID();
@@ -251,10 +256,11 @@ export default function CheckDialog({
                   setPhase("checking");
                 }}
               >
-                Try again
+                Retry
               </button>
-            )}
-          </div>
+            )}>
+            {error}
+          </NoticeBanner>
         )}
 
         {finished && decision && (
@@ -405,6 +411,7 @@ function Outcome({
   const [overriding, setOverriding] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const router = useRouter();
   const [msg, setMsg] = useState("");
   const [allowance, setAllowance] = useState<OverrideAllowance | null>(decision.overrides ?? null);
   const [execution, setExecution] = useState<Execution | null>(null);
@@ -431,12 +438,18 @@ function Outcome({
       // No connected account yet: nothing is sent, so show the demo message.
       else if (res.ok && action === "placed") setExecution(simulateOrder(platform, side, draft, instLabel, decimals));
       if (!res.ok) {
-        setMsg(d.error || "Couldn't save that.");
+        setMsg(d.error || messages.saveFailed);
         if (d.code === "expired" || d.code === "price_moved") setResolution("expired");
         if (d.code === "override_limit") setOverriding(false);
         return;
       }
       setResolution(d.resolution);
+      if (action === "placed" && d.resolution === "placed") {
+        const journal = `/app/journal?trade=${encodeURIComponent(decision.decisionId)}`;
+        toast.success(messages.tradeSaved, { action: { label: "View", onClick: () => router.push(journal) } });
+      }
+    } catch {
+      setMsg(messages.saveFailed);
     } finally {
       setBusy(false);
     }
@@ -561,7 +574,7 @@ function Outcome({
             )}
           </div>
         )}
-        {msg && <p role="alert" className="mt-2 text-sm text-fail">{msg}</p>}
+        {msg && <NoticeBanner tone="error" className="mt-2">{msg}</NoticeBanner>}
       </div>
     </div>
   );
