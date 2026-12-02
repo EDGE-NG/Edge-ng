@@ -398,7 +398,7 @@ export default function SettingsView({
   const otherDevices = sessions.filter((s) => !s.isCurrent);
 
   return (
-    <AppFrame active="settings" title="Settings" contentClassName="[scrollbar-gutter:stable]">
+    <AppFrame active="settings" title="Settings" stableScrollbar>
       <div className="mx-auto w-full max-w-[1180px] px-4 py-8 sm:px-6 xl:px-10">
         {/* Page Header (Figma 76 / 79 / 87) */}
         <header className="mb-5">
