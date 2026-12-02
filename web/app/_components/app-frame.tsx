@@ -11,11 +11,13 @@ export default function AppFrame({
   active,
   title,
   actions,
+  contentClassName = "",
   children,
 }: {
   active: Section;
   title: string;
   actions?: React.ReactNode;
+  contentClassName?: string;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -79,7 +81,7 @@ export default function AppFrame({
             {actions}
           </div>
         </header>
-        <main className="flex-1 overflow-y-auto">{children}</main>
+        <main className={`flex-1 overflow-y-auto ${contentClassName}`}>{children}</main>
       </div>
     </div>
   );
