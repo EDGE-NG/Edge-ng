@@ -7,7 +7,8 @@ export default function GoBackButton() {
 
   function goBack() {
     const { navigation } = window as Window & { navigation?: { canGoBack: boolean } };
-    if (navigation?.canGoBack ?? window.history.length > 1) {
+    const sameOriginReferrer = document.referrer.startsWith(`${window.location.origin}/`);
+    if (navigation?.canGoBack ?? (sameOriginReferrer && window.history.length > 1)) {
       router.back();
     } else {
       router.replace("/app");

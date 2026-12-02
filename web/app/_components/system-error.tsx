@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState, useTransition } from "react";
+import { usePathname } from "next/navigation";
+import { useState, useTransition } from "react";
 import SystemPage from "./system-page";
 
 export type SystemErrorProps = {
@@ -19,26 +20,14 @@ function ErrorIcon({ name, size }: { name: "alert" | "copy" | "refresh"; size: n
 }
 
 export default function SystemError({ error, retry }: SystemErrorProps) {
+  const pathname = usePathname();
+  const dashboardFailed = pathname === "/app" || pathname === "/app/";
   const digest = error instanceof Error && "digest" in error && typeof error.digest === "string"
     ? error.digest
     : undefined;
-  const [clientReference, setClientReference] = useState<{ error: unknown; code: string }>();
+  const reference = digest ? `ED-${digest}` : undefined;
   const [copy, setCopy] = useState<{ reference: string; message: string }>();
   const [retrying, startRetry] = useTransition();
-  const reference = digest ? `ED-${digest}` : clientReference?.error === error ? clientReference?.code : undefined;
-
-  useEffect(() => {
-    if (digest) return;
-    let active = true;
-    queueMicrotask(() => {
-      if (!active) return;
-      const bytes = crypto.getRandomValues(new Uint8Array(4));
-      const code = `ED-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("").toUpperCase()}`;
-      console.error(`[Edge reference ${code}]`, error);
-      setClientReference({ error, code });
-    });
-    return () => { active = false; };
-  }, [digest, error]);
 
   const copyMessage = copy && copy.reference === reference ? copy.message : "";
 
@@ -48,30 +37,32 @@ export default function SystemError({ error, retry }: SystemErrorProps) {
       await navigator.clipboard.writeText(reference);
       setCopy({ reference, message: "Reference copied" });
     } catch {
-      setCopy({ reference, message: "Select the code to copy it" });
+      setCopy({ reference, message: "Select the reference code to copy it." });
     }
   }
 
   return (
     <SystemPage
       title="Something went wrong"
-      description="We could not load this page. If the problem continues, share the reference code when you report it."
+      description={reference
+        ? "We could not load this page. If the problem continues, share the reference code when you report it."
+        : "We could not load this page. Try again in a moment."}
       emblem={<div className="system-page-alert"><ErrorIcon name="alert" size={28} /></div>}
-      reference={
-        <button
-          type="button"
-          className="system-page-reference"
-          disabled={!reference}
-          aria-label={reference ? `Copy reference code ${reference}` : "Preparing reference code"}
-          onClick={copyReference}
-        >
-          <span>{copyMessage || "Reference"}{"\u00a0\u00a0"}{reference}</span>
-          <ErrorIcon name="copy" size={14} />
-        </button>
-      }
+      reference={reference && (
+        <div className="system-page-reference-group">
+          <div className="system-page-reference">
+            <span>Reference <code>{reference}</code></span>
+            <button type="button" aria-label={`Reference ${reference}, copy`} onClick={copyReference}>
+              <ErrorIcon name="copy" size={14} />
+            </button>
+          </div>
+          <p className="system-page-reference-status" role="status">{copyMessage}</p>
+        </div>
+      )}
     >
-      <span className="sr-only" role="status">{copyMessage}</span>
-      <a href="/app" className="btn system-page-button">Go to dashboard</a>
+      <a href={dashboardFailed ? "/" : "/app"} className="btn system-page-button">
+        {dashboardFailed ? "Go to home page" : "Go to dashboard"}
+      </a>
       <button
         type="button"
         className="btn system-page-button system-page-primary"
