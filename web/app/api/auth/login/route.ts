@@ -43,8 +43,13 @@ export async function POST(req: Request) {
     "SELECT display_name FROM profiles WHERE user_id = ?",
     data.user.id
   );
+
+  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  const requiresTwoStep = aal?.nextLevel === "aal2" && aal?.currentLevel === "aal1";
+
   return NextResponse.json({
     user: { id: data.user.id, email: data.user.email, name: p?.display_name ?? null },
     deletionCancelled: restored,
+    requiresTwoStep,
   });
 }

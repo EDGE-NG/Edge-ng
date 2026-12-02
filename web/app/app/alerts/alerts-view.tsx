@@ -236,7 +236,7 @@ function RuleList({ summary }: { summary: Summary }) {
               <div className="min-w-0">
                 <p className="text-sm text-ink">{r.text}</p>
                 <p className="mt-0.5 text-xs text-muted">
-                  {r.timeframe} chart{r.hardGate ? " · hard gate" : ""}
+                  {r.timeframe} chart
                   {r.checkedAt ? ` · checked ${ago(r.checkedAt)}` : ""}
                 </p>
               </div>
