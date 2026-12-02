@@ -6,9 +6,8 @@
  * read by Edge and confirmed by the trader before it is used at the gate.
  */
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import AppFrame from "../../_components/app-frame";
-import Dropdown from "../../_components/dropdown";
 import {
   IconAlertCircle,
   IconArrowRight,
@@ -25,6 +24,7 @@ import {
 import { toast } from "../../_components/toaster";
 import { useVoiceNote } from "../../_components/use-voice-note";
 import { handleSessionExpired } from "@/lib/client-auth";
+import { useDialogFocus } from "../checklist/use-dialog-focus";
 
 /* ------------------------------------------------------------- types ----- */
 
@@ -59,7 +59,6 @@ interface Rule {
   item_key: string;
   category: string;
   text: string;
-  hard_gate: boolean;
   needsImages: boolean;
   images: Img[];
 }
@@ -92,7 +91,7 @@ type Polarity = "all" | "valid" | "invalid";
 type Modal =
   | { kind: "add"; ruleKey?: string }
   | { kind: "detail"; id: string }
-  | { kind: "delete"; ids: string[] }
+  | { kind: "delete"; ids: string[]; back?: string }
   | null;
 
 const ruleKeyOf = (edgeId: string, itemKey: string) => `${edgeId}|${itemKey}`;
@@ -135,6 +134,22 @@ export default function EvidenceLibrary() {
   const [polarity, setPolarity] = useState<Polarity>("all");
   const [needsOnly, setNeedsOnly] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+
+  // One dialog can lead to another (example -> delete -> back to the example).
+  // When the last one closes, focus goes back to what opened the first.
+  const opener = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (modal && !wasOpen.current) opener.current = document.activeElement as HTMLElement | null;
+    if (!modal && wasOpen.current) {
+      const o = opener.current;
+      requestAnimationFrame(() => {
+        const lost = !document.activeElement || document.activeElement === document.body;
+        if (lost && o?.isConnected) o.focus();
+      });
+    }
+    wasOpen.current = Boolean(modal);
+  }, [modal]);
 
   const apply = useCallback((r: Awaited<ReturnType<typeof fetchLibrary>>) => {
     if (r.error) return setError(r.error);
@@ -270,7 +285,15 @@ export default function EvidenceLibrary() {
                   onChange={(e) => setQuery(e.target.value)}
                 />
               </label>
-              <RuleFilter value={ruleFilter} onChange={setRuleFilter} rules={chartRules} total={examples.length} />
+              <RulePicker
+                label="Rule"
+                value={ruleFilter}
+                onChange={setRuleFilter}
+                rules={chartRules}
+                allLabel="All rules"
+                total={examples.length}
+                popupClass="right-0 w-[min(400px,90vw)]"
+              />
               <div role="group" aria-label="Good or bad examples" className="flex rounded-xl border border-line bg-surface p-1">
                 {(
                   [
@@ -373,7 +396,7 @@ export default function EvidenceLibrary() {
           ex={detail}
           onClose={() => setModal(null)}
           onChanged={reload}
-          onDelete={() => setModal({ kind: "delete", ids: [detail.id] })}
+          onDelete={() => setModal({ kind: "delete", ids: [detail.id], back: detail.id })}
         />
       )}
 
@@ -381,7 +404,7 @@ export default function EvidenceLibrary() {
         <DeleteDialog
           ids={modal.ids}
           examples={examples}
-          onClose={() => setModal(null)}
+          onClose={() => setModal(modal.back ? { kind: "detail", id: modal.back } : null)}
           onDeleted={async () => {
             setModal(null);
             setSelected(new Set());
@@ -467,7 +490,7 @@ function EmptyState({ canAdd, onAdd }: { canAdd: boolean; onAdd: () => void }) {
             <IconPlus className="h-4 w-4" /> Add example
           </button>
         )}
-        <Link href="/checklist" className="btn btn-sm">
+        <Link href="/app/checklist" className="btn btn-sm">
           Go to checklist
         </Link>
       </div>
@@ -492,105 +515,165 @@ function SkeletonGrid() {
   );
 }
 
-function RuleFilter({
+/**
+ * Choose a rule, grouped by checklist, with how many examples each has
+ * (Figma 63, 68). Keyboard: arrow keys, Home and End move; Enter or Space
+ * chooses; Escape closes and returns focus to the button (WCAG 2.1.1).
+ */
+function RulePicker({
+  label,
   value,
   onChange,
   rules,
-  total,
+  allLabel,
+  total = 0,
+  placeholder = "Choose a rule",
+  disabled,
+  popupClass = "inset-x-0",
 }: {
+  label: string;
   value: string;
   onChange: (v: string) => void;
   rules: RuleRef[];
-  total: number;
+  /** Adds an "all" option first, with the total number of examples. */
+  allLabel?: string;
+  total?: number;
+  placeholder?: string;
+  disabled?: boolean;
+  popupClass?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
   const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const id = useId();
+
+  const opts = [
+    ...(allLabel ? [{ value: "all", label: allLabel, right: `${total} example${total === 1 ? "" : "s"}`, warn: false, edgeId: "", listName: "" }] : []),
+    ...rules.map((r) => ({
+      value: r.key,
+      label: r.rule.text,
+      right: r.count === 0 ? "None yet" : `${r.count} of ${MAX}`,
+      warn: r.count === 0,
+      edgeId: r.edgeId,
+      listName: r.listName,
+    })),
+  ];
+  const optId = (i: number) => `${id}-opt-${i}`;
+  const current = opts.find((o) => o.value === value);
+
   useEffect(() => {
     if (!open) return;
+    list.current?.focus();
     const close = (e: MouseEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", esc);
-    };
+    return () => document.removeEventListener("mousedown", close);
   }, [open]);
 
-  const current = rules.find((r) => r.key === value);
-  const groups = [...new Set(rules.map((r) => r.edgeId))].map((id) => rules.filter((r) => r.edgeId === id));
-  const pick = (v: string) => {
-    onChange(v);
+  useEffect(() => {
+    if (open) document.getElementById(optId(active))?.scrollIntoView({ block: "nearest" });
+    // optId only depends on the stable id
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, active]);
+
+  function show() {
+    setActive(Math.max(0, opts.findIndex((o) => o.value === value)));
+    setOpen(true);
+  }
+  function hide(refocus = true) {
     setOpen(false);
-  };
+    if (refocus) button.current?.focus();
+  }
+  function choose(i: number) {
+    onChange(opts[i].value);
+    hide();
+  }
+
+  function onListKey(e: React.KeyboardEvent) {
+    const last = opts.length - 1;
+    const keys: Record<string, () => void> = {
+      ArrowDown: () => setActive((a) => Math.min(last, a + 1)),
+      ArrowUp: () => setActive((a) => Math.max(0, a - 1)),
+      Home: () => setActive(0),
+      End: () => setActive(last),
+      Enter: () => choose(active),
+      " ": () => choose(active),
+      Escape: () => hide(),
+    };
+    if (e.key === "Tab") return hide(false);
+    const run = keys[e.key];
+    if (!run) return;
+    e.preventDefault();
+    e.stopPropagation(); // Escape closes the list, not the dialog around it
+    run();
+  }
+
+  // Options in order, with a heading wherever the checklist changes.
+  const rows: React.ReactNode[] = [];
+  opts.forEach((o, i) => {
+    if (o.edgeId && o.edgeId !== opts[i - 1]?.edgeId) {
+      rows.push(
+        <p key={`h-${o.edgeId}`} role="presentation" className="px-3 pt-3 pb-1 text-[0.68rem] font-medium uppercase tracking-[0.14em] text-muted">
+          {o.listName}
+        </p>
+      );
+    }
+    rows.push(
+      <div
+        key={o.value}
+        id={optId(i)}
+        role="option"
+        aria-selected={o.value === value}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => choose(i)}
+        onMouseEnter={() => setActive(i)}
+        className={`flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm ${i === active ? "bg-track" : ""}`}
+      >
+        <span className="min-w-0 flex-1">{o.label}</span>
+        <span className={`shrink-0 text-xs tabular-nums ${o.warn ? "text-maybe" : "text-muted"}`}>{o.right}</span>
+        {o.value === value && <IconCheck className="h-4 w-4 shrink-0 text-accent" />}
+      </div>
+    );
+  });
 
   return (
     <div ref={root} className="relative">
       <button
+        ref={button}
         type="button"
+        disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className={`input flex items-center justify-between gap-2 text-left ${open ? "border-accent" : ""}`}
+        aria-label={`${label}: ${current ? current.label : placeholder}`}
+        onClick={() => (open ? hide() : show())}
+        onKeyDown={(e) => {
+          if (!open && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+            e.preventDefault();
+            show();
+          }
+        }}
+        className={`input flex items-center justify-between gap-2 text-left disabled:opacity-60 ${open ? "border-accent" : ""}`}
       >
-        <span className="truncate">{current ? current.rule.text : "All rules"}</span>
+        <span className={`truncate ${current ? "" : "text-muted"}`}>{current ? current.label : placeholder}</span>
         <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
           <path d="M6 9l6 6 6-6" />
         </svg>
       </button>
       {open && (
         <div
+          ref={list}
           role="listbox"
-          aria-label="Rule"
-          className="absolute top-full right-0 z-30 mt-2 max-h-[420px] w-[min(400px,90vw)] overflow-y-auto rounded-2xl border border-line bg-panel p-1.5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.6)]"
+          tabIndex={-1}
+          aria-label={label}
+          aria-activedescendant={optId(active)}
+          onKeyDown={onListKey}
+          className={`absolute top-full z-30 mt-2 max-h-[min(420px,60dvh)] overflow-y-auto rounded-2xl border border-line bg-panel p-1.5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.6)] outline-none ${popupClass}`}
         >
-          <FilterOption selected={value === "all"} label="All rules" right={`${total} example${total === 1 ? "" : "s"}`} onPick={() => pick("all")} />
-          {groups.map((g) => (
-            <div key={g[0].edgeId}>
-              <p className="px-3 pt-3 pb-1 text-[0.68rem] font-medium uppercase tracking-[0.14em] text-muted">{g[0].listName}</p>
-              {g.map((r) => (
-                <FilterOption
-                  key={r.key}
-                  selected={value === r.key}
-                  label={r.rule.text}
-                  right={r.count === 0 ? "None yet" : `${r.count} of ${MAX}`}
-                  warn={r.count === 0}
-                  onPick={() => pick(r.key)}
-                />
-              ))}
-            </div>
-          ))}
+          {rows}
         </div>
       )}
     </div>
-  );
-}
-
-function FilterOption({
-  selected,
-  label,
-  right,
-  warn,
-  onPick,
-}: {
-  selected: boolean;
-  label: string;
-  right: string;
-  warn?: boolean;
-  onPick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="option"
-      aria-selected={selected}
-      onClick={onPick}
-      className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition-colors hover:bg-track ${selected ? "bg-track" : ""}`}
-    >
-      <span className="min-w-0 flex-1">{label}</span>
-      <span className={`shrink-0 text-xs tabular-nums ${warn ? "text-maybe" : "text-muted"}`}>{right}</span>
-      {selected && <IconCheck className="h-4 w-4 shrink-0 text-accent" />}
-    </button>
   );
 }
 
@@ -663,6 +746,28 @@ function SelectionBar({
 }) {
   const [menu, setMenu] = useState(false);
   const [busy, setBusy] = useState(false);
+  const moveButton = useRef<HTMLButtonElement>(null);
+  const menuBox = useRef<HTMLDivElement>(null);
+  const items = () => [...(menuBox.current?.querySelectorAll<HTMLButtonElement>("[role=menuitem]:not(:disabled)") ?? [])];
+
+  // Open: focus the first rule that can take the examples.
+  useEffect(() => {
+    if (menu) items()[0]?.focus();
+  }, [menu]);
+
+  function onMenuKey(e: React.KeyboardEvent) {
+    const all = items();
+    const i = all.indexOf(document.activeElement as HTMLButtonElement);
+    const go: Record<string, number> = { ArrowDown: Math.min(all.length - 1, i + 1), ArrowUp: Math.max(0, i - 1), Home: 0, End: all.length - 1 };
+    if (e.key in go) {
+      e.preventDefault();
+      all[go[e.key]]?.focus();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      setMenu(false);
+      moveButton.current?.focus();
+    }
+  }
   const chosen = examples.filter((e) => ids.includes(e.id));
   const edges = [...new Set(chosen.map((e) => e.edgeId))];
   const targets = edges.length === 1 ? rules.filter((r) => r.edgeId === edges[0]) : [];
@@ -702,8 +807,10 @@ function SelectionBar({
       <div className="relative flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-panel p-2 pl-4 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.7)]">
         <span className="mr-1 text-sm font-medium tabular-nums">{ids.length} selected</span>
         <button
+          ref={moveButton}
           type="button"
           className="btn btn-sm"
+          aria-haspopup="menu"
           disabled={busy || targets.length === 0}
           title={targets.length === 0 ? "Select examples from one checklist to move them" : undefined}
           aria-expanded={menu}
@@ -718,7 +825,7 @@ function SelectionBar({
           Clear
         </button>
         {menu && (
-          <div role="menu" className="absolute bottom-full left-0 mb-2 max-h-[320px] w-[min(380px,90vw)] overflow-y-auto rounded-2xl border border-line bg-panel p-1.5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.6)]">
+          <div ref={menuBox} role="menu" aria-label="Move to rule" onKeyDown={onMenuKey} className="absolute bottom-full left-0 mb-2 max-h-[320px] w-[min(380px,90vw)] overflow-y-auto rounded-2xl border border-line bg-panel p-1.5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.6)]">
             <p className="px-3 pt-2 pb-1 text-[0.68rem] font-medium uppercase tracking-[0.14em] text-muted">Move to</p>
             {targets.map((r) => {
               const incoming = chosen.filter((e) => e.item_key !== r.rule.item_key).length;
@@ -760,8 +867,8 @@ function ModalShell({
   children: React.ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  useDialogFocus(panel);
   useEffect(() => {
-    panel.current?.focus();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -934,11 +1041,6 @@ function AddDialog({
   }
 
   const sensitive = zone?.code === "sensitive";
-  const ruleOptions = rules.map((r) => ({
-    value: r.key,
-    label: r.rule.text,
-    sublabel: `${new Set(rules.map((x) => x.edgeId)).size > 1 ? r.listName + " · " : ""}${r.count} of ${MAX}`,
-  }));
 
   return (
     <ModalShell labelledBy="add-title" onClose={reading ? () => {} : onClose}>
@@ -1033,7 +1135,7 @@ function AddDialog({
             </span>
           )}
         </div>
-        <Dropdown value={ruleKey} onChange={setRuleKey} options={ruleOptions} placeholder="Choose a rule" ariaLabel="Rule" disabled={reading} />
+        <RulePicker label="Rule" value={ruleKey} onChange={setRuleKey} rules={rules} disabled={reading} />
         {full && target && (
           <div role="alert" className="mt-3 flex items-start gap-3 rounded-xl border border-[color-mix(in_srgb,var(--color-fail)_40%,transparent)] bg-err-bg px-4 py-3 text-sm">
             <IconAlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-fail" />
