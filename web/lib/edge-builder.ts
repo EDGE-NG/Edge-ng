@@ -4,8 +4,11 @@
  *
  * The LLM proposes; code decides. Every rule must cite the exact span of the
  * trader's words it came from, and the validator here drops any rule whose
- * span the trader never said (EC-P7), so Edge cannot invent rules. Suggested
- * severity stays a suggestion: the trader flips hard gate / soft themselves.
+ * span the trader never said (EC-P7), so Edge cannot invent rules.
+ *
+ * Every rule is a hard gate (decision, Daniel, 2026-12-01): a checklist has no
+ * soft preferences. Code enforces it when rules are validated, stored and
+ * loaded, so rules saved as soft before this decision are hard gates too.
  */
 import { chatJson } from "./ai";
 import { db, uuid, type Db } from "./db";
@@ -45,7 +48,7 @@ export interface DraftState {
 /* --------------------------------------------------------------- prompt -- */
 
 /** Bump when SYSTEM_PROMPT or its JSON shape changes (REQ-LLM-1). */
-export const PLAN_PROMPT_VERSION = "plan_extract/v1";
+export const PLAN_PROMPT_VERSION = "plan_extract/v2";
 
 const SYSTEM_PROMPT = `You are Edge, the plan builder inside a trading-discipline app.
 Traders describe their trading plan ("edge") in their own words, typed or spoken.
@@ -62,13 +65,12 @@ Hard rules:
 For each rule:
 - category: entry | context | confirmation | invalidation | risk | note
 - text: a short, checkable rule in the trader's wording (max ~14 words)
-- hard_gate: true only for rules the trader treats as non-negotiable (risk limits, "never", "only", "must"). Otherwise false.
 - assessability: "chart" if it can be seen on a price chart, "context_needed" if it needs outside info (news, calendar, session times you cannot see on a chart), "manual" if only the trader can confirm it (emotions, routine).
 - required_timeframe: e.g. "4H", "15m", "1D" if the rule names one, else null.
 
 Conversation handling:
 - First message with a real plan -> intent "extract".
-- Later messages answer your questions or ask for edits ("remove rule 3", "make rule 2 a hard gate", "add: no trades on Friday") -> intent "revise": return the FULL updated rule list, applying every requested change and keeping the rest. Rule numbers refer to the current checklist order.
+- Later messages answer your questions or ask for edits ("remove rule 3", "change rule 2 to 4H", "add: no trades on Friday") -> intent "revise": return the FULL updated rule list, applying every requested change and keeping the rest. Rule numbers refer to the current checklist order.
 - If an edit is ambiguous (e.g. which rule they mean), do not change anything: intent "clarify" with your question.
 - If the trader says a vague term is "a judgment call" (they will confirm it themselves), keep the rule and set its assessability to "manual"; drop that question.
 - When the trader answers a question, update the rule's text with their definition, and only re-ask what is still unclear.
@@ -83,7 +85,7 @@ Respond with ONE JSON object only:
   "reply": "string",
   "name": "short name for this edge, 2-5 words",
   "rules": [
-    {"category": "...", "text": "...", "hard_gate": false, "assessability": "chart", "required_timeframe": null, "source_span": "exact words"}
+    {"category": "...", "text": "...", "assessability": "chart", "required_timeframe": null, "source_span": "exact words"}
   ],
   "questions": ["clarifying question", "..."]
 }`;
@@ -155,10 +157,6 @@ function asTimeframe(v: unknown): string | null {
   const t = v.trim();
   return t && t.length <= 12 && t.toLowerCase() !== "null" ? t : null;
 }
-function asBool(v: unknown): boolean {
-  return v === true || v === "true";
-}
-
 /**
  * Validate model output against the trader's words. Revisions may keep
  * existing rules: a kept rule is grounded by its stored span.
@@ -184,7 +182,7 @@ export function validateRules(
     out.push({
       category,
       text,
-      hard_gate: asBool(r?.hard_gate),
+      hard_gate: true, // every rule is a hard gate
       assessability: asAssessability(r?.assessability),
       required_timeframe: asTimeframe(r?.required_timeframe),
       source_span: span,
@@ -209,7 +207,7 @@ export async function buildFromConversation(args: {
     ? current
         .map(
           (r, i) =>
-            `${i + 1}. [${r.category}] ${r.text} | ${r.hard_gate ? "hard gate" : "soft"} | ${
+            `${i + 1}. [${r.category}] ${r.text} | ${
               r.assessability
             }${r.required_timeframe ? ` | ${r.required_timeframe}` : ""} | source: "${r.source_span ?? ""}"`
         )
@@ -298,7 +296,7 @@ function rowToRule(r: ItemRow): Rule {
     item_key: r.item_key ?? r.id,
     category: asCategory(r.category) ?? "note",
     text: r.title,
-    hard_gate: r.severity === "hard_gate",
+    hard_gate: true, // every rule is a hard gate, including rules stored as soft before
     assessability: asAssessability(r.assessability),
     required_timeframe: r.required_timeframe,
     source_span: r.source_span,
@@ -313,7 +311,8 @@ export async function loadItems(versionId: string, conn: Db = db): Promise<Rule[
   return rows.map(rowToRule);
 }
 
-function fingerprint(items: Rule[]): string {
+/** What makes two versions' rules the same (also used by the Checklist page's drafts count). */
+export function fingerprint(items: Rule[]): string {
   return JSON.stringify(
     items.map((r) => [r.category, r.text, r.hard_gate, r.assessability, r.required_timeframe])
   );
@@ -369,7 +368,7 @@ async function insertItems(t: Db, userId: string, versionId: string, rules: Rule
       i,
       r.category,
       r.text,
-      r.hard_gate ? "hard_gate" : "soft",
+      "hard_gate",
       r.assessability,
       r.required_timeframe,
       r.source_span && r.source_span.trim() ? r.source_span : r.text

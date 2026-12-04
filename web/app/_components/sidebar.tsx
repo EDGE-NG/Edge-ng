@@ -41,7 +41,7 @@ const PRIMARY_NAV: NavItem[] = [
 ];
 
 const EDGE_NAV: NavItem[] = [
-  { key: "checklist", href: "/checklist", label: "Checklist", Icon: IconChecklist },
+  { key: "checklist", href: "/app/checklist", label: "Checklist", Icon: IconChecklist },
   { key: "evidence", href: "/app/evidence", label: "Evidence library", Icon: IconImages },
 ];
 

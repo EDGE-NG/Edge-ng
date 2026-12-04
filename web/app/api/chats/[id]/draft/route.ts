@@ -12,14 +12,13 @@ interface ItemPatch {
   id: string;
   text?: string;
   category?: string;
-  hard_gate?: boolean;
   assessability?: string;
   required_timeframe?: string | null;
 }
 
 /**
  * PATCH { items: ItemPatch[] } -> direct edits to the open draft (PR-CL-2):
- * edit wording, change category, flip hard gate / soft, reorder, or delete
+ * edit wording, change category, reorder, or delete (every rule is a hard gate)
  * (an existing rule missing from the list is removed). Edits keep each rule's
  * source span; new rules come through the chat so they can be quoted.
  */
@@ -52,13 +51,12 @@ export async function PATCH(req: Request, { params }: Params) {
         p.required_timeframe === undefined
           ? cur.required_timeframe
           : (p.required_timeframe ?? "").trim().slice(0, 12) || null;
-      const hard = typeof p.hard_gate === "boolean" ? p.hard_gate : cur.hard_gate;
       await t.run(
         `UPDATE checklist_items SET title = ?, category = ?, severity = ?, assessability = ?,
            required_timeframe = ?, position = ? WHERE id = ? AND version_id = ?`,
         text,
         category,
-        hard ? "hard_gate" : "soft",
+        "hard_gate",
         assess,
         tf,
         i,

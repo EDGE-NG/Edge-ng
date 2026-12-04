@@ -8,7 +8,7 @@
  */
 import Link from "next/link";
 import { useState } from "react";
-import { Chevron, Info, Lock, Pencil, Refresh, STATUS_TEXT, STATUS_TONE, StatusDot, type DotState } from "./marks";
+import { Chevron, Info, Pencil, Refresh, STATUS_TEXT, STATUS_TONE, StatusDot, type DotState } from "./marks";
 import { TF_LABEL, type RuleView, type Timeframe, type View } from "./types";
 
 export default function RulesPanel({
@@ -91,16 +91,9 @@ export default function RulesPanel({
           const dot = dotFor(r);
           const isOpen = open === r.itemKey;
           const canOpen = r.mode === "chart" && Boolean(r.check);
-          const lock = r.hardGate ? (
-            <span className="ml-1.5 inline-block align-[-1px] text-muted" title="Hard gate: this rule can block a trade">
-              <Lock />
-              <span className="sr-only"> (hard gate)</span>
-            </span>
-          ) : null;
           const text = (
             <span className="min-w-0 flex-1 text-sm leading-snug text-ink/90">
               {r.text}
-              {lock}
             </span>
           );
 

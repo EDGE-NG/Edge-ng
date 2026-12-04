@@ -9,35 +9,21 @@
  *   which opens the chat box again.
  *
  * URLs: /checklist (list, or chat box if none), /checklist?new=1 (chat box),
- * /checklist?c=<chatId> (one checklist's conversation).
+ * /checklist?new=1&example=N (chat box filled with example plan N),
+ * /checklist?c=<chatId> (one checklist's conversation; once approved it shows
+ * the checklist with an Edit button, and &edit=1 opens the chat box). The sidebar's
+ * "Checklist" opens the Checklist page (/app/checklist, Task D1).
  */
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import EdgeMark from "../_components/edge-mark";
 import ChecklistCard from "./checklist-card";
+import { EXAMPLES } from "./examples";
 import Composer, { type ComposerHandle } from "./composer";
-import { IconCheck, IconMic, IconPlus, IconRetry } from "../_components/icons";
+import { IconCheck, IconMic, IconPencil, IconPlus, IconRetry } from "../_components/icons";
 import Sidebar, { MenuButton, useSidebar } from "../_components/sidebar";
 import { ThemeToggle } from "../_components/theme-toggle";
 import { PURPOSE_LABEL, type ChatSummaryWithEdge, type ChatView, type Message, type Rule } from "./types";
-
-const EXAMPLES = [
-  {
-    label: "London pullbacks on EURUSD",
-    text:
-      "I trade EURUSD in the London session only. I buy when the 4H trend is up and price pulls back to the 20 EMA, then I wait for a bullish engulfing candle on the 15m. My stop goes below the swing low, I never risk more than 1% and I need at least 1:2 risk to reward.",
-  },
-  {
-    label: "Asian range breakouts",
-    text:
-      "I trade breakouts of the Asian range on GBPJPY. I enter when a 15m candle closes outside the range, never within 30 minutes of red-folder news. Stop goes on the other side of the range and I take max 2 trades a day.",
-  },
-  {
-    label: "NAS100 daily swings",
-    text:
-      "Swing trades on NAS100 with the daily trend. I buy pullbacks to the 50 SMA when RSI is above 40 and skip Fridays. Risk 0.5% per trade, stop under the last higher low.",
-  },
-];
 
 const THINKING = ["Reading your plan…", "Pulling out your rules…", "Checking each rule against your words…"];
 
@@ -75,6 +61,8 @@ export default function ChecklistPage() {
   const [chats, setChats] = useState<ChatSummaryWithEdge[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [composing, setComposing] = useState(false);
+  /** An approved checklist hides its conversation and chat box until the trader presses Edit. */
+  const [editing, setEditing] = useState(false);
   const [hour, setHour] = useState<number | null>(null);
   const [view, setView] = useState<ChatView | null>(null);
   const [pending, setPending] = useState<Message[]>([]);
@@ -83,6 +71,7 @@ export default function ChecklistPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const prefill = useRef<string | null>(null);
   const { open: sideOpen, toggle: toggleSidebar, closeIfMobile } = useSidebar();
 
   const unauthorized = useCallback(async () => {
@@ -119,6 +108,7 @@ export default function ChecklistPage() {
       }
       setView(await res.json());
       setActiveId(id);
+      setEditing(false);
       setComposing(false);
       setPending([]);
       window.history.replaceState(null, "", `/checklist?c=${id}`);
@@ -132,11 +122,25 @@ export default function ChecklistPage() {
       setHour(new Date().getHours());
       const q = new URLSearchParams(window.location.search);
       const c = q.get("c");
-      if (c) await openChat(c);
-      else if (q.get("new")) setComposing(true);
+      if (c) {
+        await openChat(c);
+        // /checklist?c=<id>&edit=1: "Edit checklist" on the Checklist page opens the chat box
+        if (q.get("edit")) setEditing(true);
+      } else if (q.get("new")) {
+        setComposing(true);
+        // /checklist?new=1&example=N: an example picked on the Checklist page (Figma 42)
+        if (q.has("example")) prefill.current = EXAMPLES[Number(q.get("example"))]?.text ?? null;
+      }
       setLoading(false);
     })();
   }, [refreshChats, openChat]);
+
+  // Fill the chat box once it is on screen; the trader still reads and sends it.
+  useEffect(() => {
+    if (loading || !prefill.current) return;
+    composer.current?.setText(prefill.current);
+    prefill.current = null;
+  }, [loading]);
 
   useEffect(() => {
     if (!thinking) return;
@@ -163,14 +167,6 @@ export default function ChecklistPage() {
     setComposing(true);
     window.history.replaceState(null, "", "/checklist?new=1");
     requestAnimationFrame(() => composer.current?.focus());
-  }
-
-  /** Sidebar "Checklist": the list, or the chat box when there is none yet. */
-  function goToChecklists() {
-    leaveChat();
-    setComposing(false);
-    window.history.replaceState(null, "", "/checklist");
-    void refreshChats();
   }
 
   async function send(text: string, viaVoice: boolean, retry = false) {
@@ -285,7 +281,23 @@ export default function ChecklistPage() {
       : composing || !hasChecklist
         ? "compose"
         : "list";
-  const lastChecklistId = [...messages].reverse().find((m) => m.kind === "checklist")?.id;
+  const lastChecklist = [...messages].reverse().find((m) => m.kind === "checklist");
+  const lastChecklistId = lastChecklist?.id;
+  // Approved with no unapproved changes: show the checklist, not the conversation.
+  // The trader's words stay in the conversation; Edit opens it with the chat box.
+  const locked =
+    mode === "chat" &&
+    !editing &&
+    !pending.length &&
+    !!view?.draft &&
+    !view.draft.dirty &&
+    view.draft.approvedVersionNumber != null;
+  const shown = locked ? (lastChecklist ? [lastChecklist] : []) : messages;
+
+  function startEditing() {
+    setEditing(true);
+    requestAnimationFrame(() => composer.current?.focus());
+  }
   const { part, first } = greeting(user?.name, hour);
 
   return (
@@ -295,7 +307,6 @@ export default function ChecklistPage() {
         user={user}
         open={sideOpen}
         onClose={() => toggleSidebar(false)}
-        onChecklist={goToChecklists}
         onSignOut={signOut}
       />
 
@@ -323,7 +334,7 @@ export default function ChecklistPage() {
             {hasChecklist && mode !== "compose" && mode !== "loading" && (
               <button type="button" onClick={createNew} className="create-btn shrink-0">
                 <IconPlus className="h-3.5 w-3.5" />
-                <span>Create new checklist</span>
+                New checklist
               </button>
             )}
           </div>
@@ -358,8 +369,7 @@ export default function ChecklistPage() {
                         )}
                       </div>
                       <p className="mt-3 text-sm text-ink/75">
-                        {c.rule_count ?? 0} rule{c.rule_count === 1 ? "" : "s"} · {c.hard_count ?? 0} hard gate
-                        {c.hard_count === 1 ? "" : "s"}
+                        {c.rule_count ?? 0} rule{c.rule_count === 1 ? "" : "s"}
                       </p>
                       <p className="mt-1 text-xs text-muted">
                         Updated {new Date(c.updated_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
@@ -440,7 +450,7 @@ export default function ChecklistPage() {
           <>
             <div ref={scroller} className="flex-1 overflow-y-auto">
               <div className="mx-auto w-full max-w-[760px] space-y-7 px-4 py-8 sm:px-6" aria-live="polite">
-                {messages.map((m) =>
+                {shown.map((m) =>
                   m.role === "trader" ? (
                     <div key={m.id} className="flex justify-end fade-up">
                       <div className="max-w-[85%]">
@@ -513,15 +523,28 @@ export default function ChecklistPage() {
             <div className="shrink-0 px-4 pb-4 sm:px-6">
               <div className="mx-auto w-full max-w-[760px]">
                 {error && <p role="alert" className="mb-2 px-2 text-sm text-fail">{error}</p>}
-                <Composer
-                  ref={composer}
-                  onSend={(t, v) => send(t, v)}
-                  disabled={busy}
-                  placeholder={view?.draft ? "Answer a question, or ask for a change (e.g. “make rule 2 a hard gate”)" : "Describe your trading plan…"}
-                />
-                <p className="mt-2 text-center text-xs text-ink/60">
-                  Edge turns your words into rules. It never predicts markets or gives signals.
-                </p>
+                {locked ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-panel px-4 py-3">
+                    <p className="text-sm text-ink/80">
+                      Version {view?.draft?.approvedVersionNumber} is approved and locked. Edits create a new version.
+                    </p>
+                    <button type="button" className="btn btn-sm" onClick={startEditing}>
+                      <IconPencil /> Edit checklist
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <Composer
+                      ref={composer}
+                      onSend={(t, v) => send(t, v)}
+                      disabled={busy}
+                      placeholder={view?.draft ? "Answer a question, or ask for a change (e.g. “change rule 2 to the 4H chart”)" : "Describe your trading plan…"}
+                    />
+                    <p className="mt-2 text-center text-xs text-ink/60">
+                      Edge turns your words into rules. It never predicts markets or gives signals.
+                    </p>
+                  </>
+                )}
               </div>
             </div>
           </>
