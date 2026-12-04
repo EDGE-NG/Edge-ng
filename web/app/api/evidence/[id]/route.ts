@@ -14,6 +14,10 @@ import {
   toImage,
 } from "@/lib/evidence";
 
+// Re-reading an image shares one deadline, IMAGE_READ_DEADLINE_MS (100 s,
+// lib/evidence.ts), under this limit, so it ends in our own error, not a 504.
+export const maxDuration = 120;
+
 interface Params {
   params: Promise<{ id: string }>;
 }

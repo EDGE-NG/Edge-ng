@@ -176,6 +176,20 @@ export interface Reading {
 
 /** Bump when READ_PROMPT or its JSON shape changes (REQ-LLM-1). */
 export const READ_PROMPT_VERSION = "image_interpret/v2";
+/**
+ * Time limit per provider for reading one example image. Longer than the
+ * default: Gemini 3.x thinks before answering and image calls can pass 20 s.
+ * Not on the gate path (the trader is teaching a rule, not placing a trade),
+ * so REQ-GT-4's latency budget doesn't apply here.
+ */
+export const IMAGE_INTERPRET_TIMEOUT_MS = 45_000;
+/**
+ * One deadline for the whole reading: every provider attempt, the JSON repair
+ * and the wording-guard retry share it. It stays under the evidence routes'
+ * maxDuration (120 s), so a slow read always ends in Edge's own "couldn't read
+ * the image" error, never the platform's raw 504.
+ */
+export const IMAGE_READ_DEADLINE_MS = 100_000;
 
 const READ_PROMPT = `You are Edge's chart reader inside a trading-discipline app.
 A trader is teaching you what one of THEIR checklist rules looks like on a chart.
@@ -248,6 +262,8 @@ export async function readImage(args: {
       userId: args.userId,
       feature: "image_interpret",
       promptVersion: READ_PROMPT_VERSION,
+      timeoutMs: IMAGE_INTERPRET_TIMEOUT_MS,
+      deadline: Date.now() + IMAGE_READ_DEADLINE_MS,
       guard: {
         texts: (v) => [
           v.reading,

@@ -603,7 +603,13 @@ function RulePicker({
       " ": () => choose(active),
       Escape: () => hide(),
     };
-    if (e.key === "Tab") return hide(false);
+    if (e.key === "Tab") {
+      // Close and put focus back on the button first, so Tab or Shift+Tab
+      // carries on from there (not from wherever focus lands once the list is gone).
+      button.current?.focus();
+      setOpen(false);
+      return;
+    }
     const run = keys[e.key];
     if (!run) return;
     e.preventDefault();
