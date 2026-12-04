@@ -416,6 +416,9 @@ export async function checkChartRule(args: {
         feature: "rule_check",
         promptVersion: CHECK_PROMPT_VERSION,
         timeoutMs: RULE_CHECK_TIMEOUT_MS,
+        // Optional faster Gemini model for gate checks only, so they fit in
+        // RULE_CHECK_TIMEOUT_MS (REQ-GT-4) without changing evidence reading.
+        models: { google: process.env.GEMINI_RULE_CHECK_MODEL || undefined },
         // REQ-LLM-12: what the trader reads never predicts
         guard: {
           texts: (v) => [

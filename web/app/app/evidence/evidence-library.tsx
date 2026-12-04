@@ -24,6 +24,7 @@ import {
 import { toast } from "../../_components/toaster";
 import { useVoiceNote } from "../../_components/use-voice-note";
 import { handleSessionExpired } from "@/lib/client-auth";
+import type { ChartMarker } from "@/lib/chart-markers";
 import { useDialogFocus } from "../checklist/use-dialog-focus";
 
 /* ------------------------------------------------------------- types ----- */
@@ -41,6 +42,7 @@ interface Reading {
   why: string;
   features: string[];
   problem: string | null;
+  markers?: ChartMarker[];
 }
 interface Img {
   id: string;
@@ -601,7 +603,13 @@ function RulePicker({
       " ": () => choose(active),
       Escape: () => hide(),
     };
-    if (e.key === "Tab") return hide(false);
+    if (e.key === "Tab") {
+      // Close and put focus back on the button first, so Tab or Shift+Tab
+      // carries on from there (not from wherever focus lands once the list is gone).
+      button.current?.focus();
+      setOpen(false);
+      return;
+    }
     const run = keys[e.key];
     if (!run) return;
     e.preventDefault();
@@ -1313,11 +1321,31 @@ function DetailDialog({
 }) {
   const [correcting, setCorrecting] = useState(false);
   const [text, setText] = useState(ex.interpretation_text ?? "");
-  const [busy, setBusy] = useState<"" | "confirm" | "polarity" | "save">("");
+  const [busy, setBusy] = useState<"" | "confirm" | "polarity" | "save" | "markers">("");
   const [error, setError] = useState("");
   const r = ex.reading;
 
-  async function patch(body: Record<string, unknown>, kind: "confirm" | "polarity" | "save") {
+  // Chart markers (V2-EV-3, Figma 66, 67): the one being moved and where it is now.
+  const markers = r?.markers ?? [];
+  const [fixing, setFixing] = useState<string | null>(null);
+  const [fixY, setFixY] = useState<number | null>(null);
+  const fixMarker = markers.find((m) => m.label === fixing) ?? null;
+
+  const moveTo = (y: number) => setFixY(Math.min(1, Math.max(0, y)));
+  function startFix(label: string) {
+    const m = markers.find((x) => x.label === label);
+    if (!m) return;
+    setCorrecting(false);
+    setFixing(label);
+    setFixY(m.y);
+  }
+  function stopFix() {
+    setFixing(null);
+    setFixY(null);
+  }
+  const where = (label: string) => (/^your /i.test(label) ? `Where is ${label.charAt(0).toLowerCase()}${label.slice(1)}?` : `Where is the ${label.charAt(0).toLowerCase()}${label.slice(1)}?`);
+
+  async function patch(body: Record<string, unknown>, kind: "confirm" | "polarity" | "save" | "markers") {
     setBusy(kind);
     setError("");
     try {
@@ -1330,8 +1358,10 @@ function DetailDialog({
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || "We could not save that. Try again.");
       setCorrecting(false);
+      stopFix();
       await onChanged();
-      if (kind === "confirm" || kind === "save") toast.success(kind === "save" ? "Correction saved." : "Reading confirmed.");
+      if (kind === "markers") toast.success("Correction saved. Edge read the chart again; check what it read now.");
+      else if (kind === "confirm" || kind === "save") toast.success(kind === "save" ? "Correction saved." : "Reading confirmed.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "We could not save that. Try again.");
     } finally {
@@ -1360,9 +1390,21 @@ function DetailDialog({
 
       <div className="mt-5 grid gap-6 md:grid-cols-[1.35fr_1fr]">
         <div>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/api/evidence/${ex.id}/file`} alt={`${ex.polarity === "valid" ? "Good" : "Bad"} example chart for ${ex.rule.text}`} className="w-full rounded-2xl border border-line bg-surface object-contain" />
-          <p className="mt-3 text-sm text-muted">This is what Edge read. Correct anything that looks wrong.</p>
+          <ChartWithMarkers
+            src={`/api/evidence/${ex.id}/file`}
+            alt={`${ex.polarity === "valid" ? "Good" : "Bad"} example chart for ${ex.rule.text}`}
+            markers={markers}
+            fixing={fixing}
+            fixY={fixY}
+            onMove={moveTo}
+          />
+          <p className="mt-3 text-sm text-muted">
+            {fixMarker
+              ? `Drag the line to the real ${fixMarker.label.charAt(0).toLowerCase()}${fixMarker.label.slice(1)}.`
+              : markers.length > 0
+                ? "Markers show what Edge read. Correct anything that looks wrong."
+                : "This is what Edge read. Correct anything that looks wrong."}
+          </p>
         </div>
 
         <div className="flex flex-col">
@@ -1391,7 +1433,16 @@ function DetailDialog({
           {busy === "polarity" && <p className="mt-2 text-sm text-muted" role="status">Edge is reading the chart again…</p>}
 
           <p className="mt-6 text-[0.7rem] font-medium uppercase tracking-[0.16em] text-muted">What Edge read</p>
-          {correcting ? (
+          {fixMarker ? (
+            <div className="mt-3">
+              <p className="font-medium">{where(fixMarker.label)}</p>
+              <p className="mt-1 text-sm text-ink/75">
+                Edge placed it where the line is. If that looks wrong, move the line to the right place. Edge will read the rest of the chart
+                again.
+              </p>
+              <p className="mt-3 text-xs text-muted">Drag the line on the chart, or focus it and use the arrow keys (Shift for bigger steps).</p>
+            </div>
+          ) : correcting ? (
             <div className="mt-3">
               <label htmlFor="correct-text" className="mb-2 block text-sm font-medium">Correct the reading</label>
               <textarea
@@ -1405,6 +1456,18 @@ function DetailDialog({
             </div>
           ) : (
             <ul className="mt-2 divide-y divide-line">
+              {markers.map((m) => (
+                <li key={`marker-${m.label}`} className="flex items-start gap-3 py-3">
+                  <RowIcon className={`mt-0.5 h-[18px] w-[18px] shrink-0 ${ex.confirmed ? "text-pass" : "text-maybe"}`} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs text-muted">{m.label}</p>
+                    <p className="mt-0.5 text-[0.95rem]">{m.corrected ? "Where you moved it" : "Marked on the chart"}</p>
+                  </div>
+                  <button type="button" className="icon-btn h-8 w-8 shrink-0" aria-label={`Move: ${m.label}`} disabled={busy !== ""} onClick={() => startFix(m.label)}>
+                    <IconPencil />
+                  </button>
+                </li>
+              ))}
               {rows.map((row) => (
                 <li key={row.label} className="flex items-start gap-3 py-3">
                   <RowIcon className={`mt-0.5 h-[18px] w-[18px] shrink-0 ${ex.confirmed ? "text-pass" : "text-maybe"}`} />
@@ -1464,7 +1527,21 @@ function DetailDialog({
           <IconTrash /> Delete
         </button>
         <div className="ml-auto flex flex-wrap gap-2">
-          {correcting ? (
+          {fixMarker ? (
+            <>
+              <button type="button" className="btn btn-sm" onClick={stopFix} disabled={busy !== ""}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-main btn-sm"
+                disabled={busy !== "" || fixY == null || Math.abs(fixY - fixMarker.y) < 1e-4}
+                onClick={() => void patch({ action: "markers", markers: [{ label: fixMarker.label, y: fixY }] }, "markers")}
+              >
+                {busy === "markers" ? "Edge is reading it again…" : "Save correction"}
+              </button>
+            </>
+          ) : correcting ? (
             <>
               <button type="button" className="btn btn-sm" onClick={() => setCorrecting(false)} disabled={busy !== ""}>
                 Cancel
@@ -1485,6 +1562,7 @@ function DetailDialog({
                 className="btn btn-sm"
                 disabled={busy !== ""}
                 onClick={() => {
+                  if (markers.length > 0) return startFix(markers[0].label);
                   setText(ex.interpretation_text ?? "");
                   setCorrecting(true);
                 }}
@@ -1501,6 +1579,112 @@ function DetailDialog({
         </div>
       </div>
     </ModalShell>
+  );
+}
+
+/**
+ * The example chart with Edge's markers drawn on it (Figma 66). The marker
+ * being corrected is a slider (Figma 67): drag it, or focus it and use the
+ * arrow keys (Shift for bigger steps, Page Up / Page Down for the biggest).
+ */
+function ChartWithMarkers({
+  src,
+  alt,
+  markers,
+  fixing,
+  fixY,
+  onMove,
+}: {
+  src: string;
+  alt: string;
+  markers: ChartMarker[];
+  fixing: string | null;
+  fixY: number | null;
+  onMove: (y: number) => void;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const dragging = useRef(false);
+  const yFrom = (clientY: number) => {
+    const r = box.current!.getBoundingClientRect();
+    return (clientY - r.top) / r.height;
+  };
+
+  return (
+    <div ref={box} className="relative overflow-hidden rounded-2xl border border-line bg-surface">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt={alt} className="block w-full select-none" draggable={false} />
+      {markers.map((m, i) => {
+        const active = fixing === m.label;
+        const y = active && fixY != null ? fixY : m.y;
+        const stop = /stop/i.test(m.label);
+        const color = m.corrected || active ? "accent" : stop ? "fail" : "maybe";
+        const below = y < 0.85; // keep the label inside the image
+        const side = i % 2 === 1 && !active ? "right-2" : "left-2"; // close lines don't stack their labels
+        return (
+          <div
+            key={m.label}
+            className={`absolute inset-x-0 transition-opacity ${fixing && !active ? "opacity-30" : ""}`}
+            style={{ top: `${y * 100}%` }}
+          >
+            <div
+              className={`border-t-2 ${m.corrected || active || stop ? "border-solid" : "border-dashed"}`}
+              style={{ borderColor: `var(--color-${color})` }}
+            />
+            <span
+              className={`absolute ${side} rounded-full border bg-surface/90 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap backdrop-blur-xs ${below ? "top-1.5" : "bottom-1.5"}`}
+              style={{ color: `var(--color-${color})`, borderColor: `var(--color-${color})` }}
+            >
+              {m.label}
+            </span>
+            {m.x != null && !active && (
+              <span
+                className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
+                style={{ left: `${m.x * 100}%`, top: 0, background: `var(--color-${color})` }}
+                aria-hidden="true"
+              />
+            )}
+            {active && (
+              <div
+                role="slider"
+                tabIndex={0}
+                aria-label={`${m.label}: move the line to the right place`}
+                aria-orientation="vertical"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round((1 - y) * 100)}
+                aria-valuetext={`${Math.round(y * 100)}% down the chart`}
+                className="group/slider absolute inset-x-0 -top-3 h-6 cursor-ns-resize touch-none"
+                // Focus shows as a ring on "Drag to move"; the app's outline would box in the line.
+                style={{ outline: "none" }}
+                onPointerDown={(e) => {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  e.currentTarget.focus();
+                  dragging.current = true;
+                  onMove(yFrom(e.clientY));
+                }}
+                onPointerMove={(e) => dragging.current && onMove(yFrom(e.clientY))}
+                onPointerUp={() => (dragging.current = false)}
+                onPointerCancel={() => (dragging.current = false)}
+                onKeyDown={(e) => {
+                  const step = e.shiftKey ? 0.01 : 0.002;
+                  const by: Record<string, number> = { ArrowUp: -step, ArrowDown: step, PageUp: -0.05, PageDown: 0.05 };
+                  if (e.key in by) {
+                    e.preventDefault();
+                    onMove(y + by[e.key]);
+                  }
+                }}
+              >
+                <span
+                  className={`absolute right-2 rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium text-[var(--color-btn-main-fg)] group-focus-visible/slider:ring-2 group-focus-visible/slider:ring-ink group-focus-visible/slider:ring-offset-2 group-focus-visible/slider:ring-offset-surface ${below ? "top-4" : "-top-4"}`}
+                >
+                  Drag to move
+                </span>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
