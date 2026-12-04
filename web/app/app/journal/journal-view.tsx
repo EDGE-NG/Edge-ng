@@ -391,204 +391,197 @@ export default function JournalView() {
   return (
     <AppFrame active="journal" title="Journal">
       <div className="mx-auto w-full max-w-[960px] px-4 py-8 sm:px-6">
-        {/* Title row: title on the left, Export on the right */}
-        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        {/* Header bar */}
+        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-xl font-medium tracking-tight text-ink sm:text-2xl">Discipline Journal</h2>
             <p className="mt-1 text-sm text-muted">
               Every gated decision, rule snapshot, and override recorded without judgment.
             </p>
           </div>
-          <div className="flex justify-end">
+
+          {/* Summary cards */}
+          <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="rounded-xl border border-line bg-panel p-5 sm:p-6">
+              <div className="text-xs font-semibold uppercase tracking-wider text-muted">Followed your plan</div>
+              <div className="mt-1 text-3xl font-light tracking-tight text-ink">
+                {inView.length > 0 ? Math.round((inView.filter((e) => !broke(e)).length / inView.length) * 100) : 0}%
+              </div>
+              <div className="mt-1 text-xs text-muted">
+                {inView.filter((e) => !broke(e)).length} of {inView.length} decisions
+              </div>
+            </div>
+            <div className="rounded-xl border border-line bg-panel p-5 sm:p-6">
+              <div className="text-xs font-semibold uppercase tracking-wider text-muted">Broke a rule</div>
+              <div className="mt-1 text-3xl font-light tracking-tight text-fail">
+                {inView.filter(broke).length}
+              </div>
+              <div className="mt-1 text-xs text-muted">Overridden decisions</div>
+            </div>
+            <div className="rounded-xl border border-line bg-panel p-5 sm:p-6">
+              <div className="text-xs font-semibold uppercase tracking-wider text-muted">Waiting for an outcome</div>
+              <div className="mt-1 text-3xl font-light tracking-tight text-maybe">
+                {inView.filter((e) => e.resolution === "placed" && e.trade?.state !== "closed").length}
+              </div>
+              <div className="mt-1 text-xs text-muted">Add the result to finish the entry</div>
+            </div>
+          </div>
+
+          {/* Filter Pills */}
+          <div className="flex flex-wrap gap-1.5 rounded-lg border border-line bg-surface/60 p-1">
+            {(
+              [
+                { id: "all", label: "All", count: inView.length },
+                { id: "followed", label: "Followed plan", count: inView.filter((e) => !broke(e)).length },
+                { id: "broke", label: "Broke a rule", count: inView.filter(broke).length },
+                { id: "needs_outcome", label: "Needs outcome", count: inView.filter((e) => e.resolution === "placed" && e.trade?.state !== "closed").length },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setFilter(tab.id as "all" | "followed" | "broke" | "needs_outcome")}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
+                  filter === tab.id
+                    ? "bg-panel text-ink shadow-sm ring-1 ring-line"
+                    : "text-muted hover:text-ink"
+                }`}
+              >
+                {tab.label} {tab.count > 0 ? <span className="ml-1">{tab.count}</span> : null}
+              </button>
+            ))}
+          </div>
+
+          {/* Search + Date range */}
+          <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+            <div className="relative flex-1 sm:w-64">
+              <label htmlFor="journal-search" className="sr-only">Search trades</label>
+              <input
+                id="journal-search"
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search trades"
+                className="w-full pl-3 pr-3 py-1.5 rounded-lg border border-line bg-surface/50 text-xs text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
+              />
+            </div>
+
+            <div className="relative" ref={dateDropdownRef}>
+              <button
+                id="date-range-label"
+                type="button"
+                onClick={() => setDateDropdownOpen(!dateDropdownOpen)}
+                aria-haspopup="dialog"
+                aria-expanded={dateDropdownOpen}
+                aria-label="Date range"
+                className={`flex items-center gap-2 rounded-lg border border-line bg-surface/50 px-3 py-1.5 text-xs font-medium text-ink transition hover:border-accent ${dateDropdownOpen ? "border-accent" : ""}`}
+              >
+                {dateRangeLabels[dateRange]}
+                <IconChevronRight className={`h-4 w-4 text-muted ml-auto ${dateDropdownOpen ? "rotate-90" : ""}`} />
+              </button>
+              {dateDropdownOpen && (
+                <div
+                  ref={menuRef}
+                  role="dialog"
+                  aria-labelledby="date-range-label"
+                  className="absolute right-0 mt-2 w-56 rounded-lg border border-line bg-panel shadow-lg z-10"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDateRange("all_time");
+                      setDateDropdownOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "all_time" ? "bg-accent/10 text-accent" : "text-muted"}`}>
+                    All time
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDateRange("today");
+                      setDateDropdownOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "today" ? "bg-accent/10 text-accent" : "text-muted"}`}>
+                    Today
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDateRange("this_week");
+                      setDateDropdownOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "this_week" ? "bg-accent/10 text-accent" : "text-muted"}`}>
+                    This week
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDateRange("last_7_days");
+                      setDateDropdownOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "last_7_days" ? "bg-accent/10 text-accent" : "text-muted"}`}>
+                    Last 7 days
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDateRange("this_month");
+                      setDateDropdownOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "this_month" ? "bg-accent/10 text-accent" : "text-muted"}`}>
+                    This month
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDateRange("last_3_months");
+                      setDateDropdownOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "last_3_months" ? "bg-accent/10 text-accent" : "text-muted"}`}>
+                    Last 3 months
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDateRange("custom");
+                    }}
+                    className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "custom" ? "bg-accent/10 text-accent" : "text-muted"}`}>
+                    Custom range
+                  </button>
+                  {dateRange === "custom" && (
+                    <div className="p-3 space-y-3 border-t border-line">
+                      <div className="flex gap-3">
+                        <label htmlFor="custom-from" className="sr-only">From date</label>
+                        <input
+                          id="custom-from"
+                          type="date"
+                          value={customFrom}
+                          onChange={(e) => setCustomFrom(e.target.value)}
+                          className="flex-1 pl-3 py-1.5 rounded-lg border border-line bg-surface/50 text-xs text-ink focus:border-accent focus:outline-none"
+                        />
+                        <label htmlFor="custom-to" className="sr-only">To date</label>
+                        <input
+                          id="custom-to"
+                          type="date"
+                          value={customTo}
+                          onChange={(e) => setCustomTo(e.target.value)}
+                          className="flex-1 pl-3 py-1.5 rounded-lg border border-line bg-surface/50 text-xs text-ink focus:border-accent focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={() => setExportOpen(true)}
-              disabled={filtered.length === 0}
-              title={filtered.length === 0 ? "No entries to export" : undefined}
-              className="btn btn-sm"
+              className="btn btn-main btn-sm sm:btn-md"
             >
               Export
             </button>
           </div>
-        </div>
-
-        {/* Summary cards */}
-        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="rounded-xl border border-line bg-panel p-5 sm:p-6">
-            <div className="text-xs font-semibold uppercase tracking-wider text-muted">Followed your plan</div>
-            <div className="mt-1 text-3xl font-light tracking-tight text-ink">
-              {inView.length > 0 ? Math.round((inView.filter((e) => !broke(e)).length / inView.length) * 100) : 0}%
-            </div>
-            <div className="mt-1 text-xs text-muted">
-              {inView.filter((e) => !broke(e)).length} of {inView.length} decisions
-            </div>
-          </div>
-          <div className="rounded-xl border border-line bg-panel p-5 sm:p-6">
-            <div className="text-xs font-semibold uppercase tracking-wider text-muted">Broke a rule</div>
-            <div className="mt-1 text-3xl font-light tracking-tight text-fail">
-              {inView.filter(broke).length}
-            </div>
-            <div className="mt-1 text-xs text-muted">Overridden decisions</div>
-          </div>
-          <div className="rounded-xl border border-line bg-panel p-5 sm:p-6">
-            <div className="text-xs font-semibold uppercase tracking-wider text-muted">Waiting for an outcome</div>
-            <div className="mt-1 text-3xl font-light tracking-tight text-maybe">
-              {inView.filter((e) => e.resolution === "placed" && e.trade?.state !== "closed").length}
-            </div>
-            <div className="mt-1 text-xs text-muted">Add the result to finish the entry</div>
-          </div>
-        </div>
-
-        {/* Filters on the left; search and dates on the right. One line from lg up:
-            with the sidebar open, a tablet is too narrow for both and the chips get squeezed. */}
-        <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            {/* Filter Pills */}
-            <div className="flex w-fit max-w-full flex-wrap gap-1.5 rounded-lg border border-line bg-surface/60 p-1">
-              {(
-                [
-                  { id: "all", label: "All", count: inView.length },
-                  { id: "followed", label: "Followed plan", count: inView.filter((e) => !broke(e)).length },
-                  { id: "broke", label: "Broke a rule", count: inView.filter(broke).length },
-                  { id: "needs_outcome", label: "Needs outcome", count: inView.filter((e) => e.resolution === "placed" && e.trade?.state !== "closed").length },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setFilter(tab.id as "all" | "followed" | "broke" | "needs_outcome")}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
-                    filter === tab.id
-                      ? "bg-panel text-ink shadow-sm ring-1 ring-line"
-                      : "text-muted hover:text-ink"
-                  }`}
-                >
-                  {tab.label} {tab.count > 0 ? <span className="ml-1">{tab.count}</span> : null}
-                </button>
-              ))}
-            </div>
-
-            {/* Search + Date range */}
-            <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
-              <div className="relative flex-1 sm:w-64">
-                <label htmlFor="journal-search" className="sr-only">Search trades</label>
-                <input
-                  id="journal-search"
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search trades"
-                  className="w-full pl-3 pr-3 py-1.5 rounded-lg border border-line bg-surface/50 text-xs text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
-                />
-              </div>
-
-              <div className="relative" ref={dateDropdownRef}>
-                <button
-                  id="date-range-label"
-                  type="button"
-                  onClick={() => setDateDropdownOpen(!dateDropdownOpen)}
-                  aria-haspopup="dialog"
-                  aria-expanded={dateDropdownOpen}
-                  aria-label="Date range"
-                  className={`flex items-center gap-2 rounded-lg border border-line bg-surface/50 px-3 py-1.5 text-xs font-medium text-ink transition hover:border-accent ${dateDropdownOpen ? "border-accent" : ""}`}
-                >
-                  {dateRangeLabels[dateRange]}
-                  <IconChevronRight className={`h-4 w-4 text-muted ml-auto ${dateDropdownOpen ? "rotate-90" : ""}`} />
-                </button>
-                {dateDropdownOpen && (
-                  <div
-                    ref={menuRef}
-                    role="dialog"
-                    aria-labelledby="date-range-label"
-                    className="absolute right-0 mt-2 w-56 rounded-lg border border-line bg-panel shadow-lg z-10"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDateRange("all_time");
-                        setDateDropdownOpen(false);
-                      }}
-                      className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "all_time" ? "bg-accent/10 text-accent" : "text-muted"}`}>
-                      All time
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDateRange("today");
-                        setDateDropdownOpen(false);
-                      }}
-                      className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "today" ? "bg-accent/10 text-accent" : "text-muted"}`}>
-                      Today
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDateRange("this_week");
-                        setDateDropdownOpen(false);
-                      }}
-                      className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "this_week" ? "bg-accent/10 text-accent" : "text-muted"}`}>
-                      This week
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDateRange("last_7_days");
-                        setDateDropdownOpen(false);
-                      }}
-                      className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "last_7_days" ? "bg-accent/10 text-accent" : "text-muted"}`}>
-                      Last 7 days
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDateRange("this_month");
-                        setDateDropdownOpen(false);
-                      }}
-                      className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "this_month" ? "bg-accent/10 text-accent" : "text-muted"}`}>
-                      This month
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDateRange("last_3_months");
-                        setDateDropdownOpen(false);
-                      }}
-                      className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "last_3_months" ? "bg-accent/10 text-accent" : "text-muted"}`}>
-                      Last 3 months
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDateRange("custom");
-                      }}
-                      className={`w-full text-left px-3 py-2 text-xs transition hover:bg-surface/30 ${dateRange === "custom" ? "bg-accent/10 text-accent" : "text-muted"}`}>
-                      Custom range
-                    </button>
-                    {dateRange === "custom" && (
-                      <div className="p-3 space-y-3 border-t border-line">
-                        <div className="flex gap-3">
-                          <label htmlFor="custom-from" className="sr-only">From date</label>
-                          <input
-                            id="custom-from"
-                            type="date"
-                            value={customFrom}
-                            onChange={(e) => setCustomFrom(e.target.value)}
-                            className="flex-1 pl-3 py-1.5 rounded-lg border border-line bg-surface/50 text-xs text-ink focus:border-accent focus:outline-none"
-                          />
-                          <label htmlFor="custom-to" className="sr-only">To date</label>
-                          <input
-                            id="custom-to"
-                            type="date"
-                            value={customTo}
-                            onChange={(e) => setCustomTo(e.target.value)}
-                            className="flex-1 pl-3 py-1.5 rounded-lg border border-line bg-surface/50 text-xs text-ink focus:border-accent focus:outline-none"
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
         </div>
 
         <MonthReview />
