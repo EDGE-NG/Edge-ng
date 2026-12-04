@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { applyCorrections, correctionNote, keepCorrected } from "@/lib/chart-markers";
 import {
   MAX_IMAGES_PER_RULE,
   activeRules,
@@ -27,6 +28,10 @@ interface Params {
  *       { action: "reread" }           ask Edge to read the image again
  *       { polarity?, note? }           change the label or note: Edge reads it
  *                                     again and the trader re-confirms
+ *       { action: "markers", markers: [{ label, y }] }
+ *                                     the trader moved Edge's markers on the chart:
+ *                                     Edge reads it again with that correction and
+ *                                     the trader re-confirms (V2-EV-3)
  *       { itemKey }                    move the example to another rule of the
  *                                     same checklist: Edge reads it for that
  *                                     rule and the trader re-confirms
@@ -45,6 +50,7 @@ export async function PATCH(req: Request, { params }: Params) {
     polarity?: string;
     note?: string;
     itemKey?: string;
+    markers?: unknown;
   };
 
   if (typeof body.itemKey === "string" && body.itemKey !== img.item_key) {
@@ -68,7 +74,20 @@ export async function PATCH(req: Request, { params }: Params) {
 
   const polarity = body.polarity === "valid" || body.polarity === "invalid" ? body.polarity : img.polarity;
   const note = typeof body.note === "string" ? body.note.trim().slice(0, 1000) || null : img.trader_note;
-  if (body.action !== "reread" && polarity === img.polarity && note === img.trader_note) {
+
+  // Markers the trader moved stay where they put them, whatever is re-read.
+  let markers = toImage(img).reading?.markers ?? [];
+  if (body.action === "markers") {
+    if (!Array.isArray(body.markers) || markers.length === 0) {
+      return NextResponse.json({ error: "There are no markers on this chart to move." }, { status: 400 });
+    }
+    const moves = body.markers
+      .filter((m): m is { label: string; y: number } => Boolean(m) && typeof m.label === "string" && typeof m.y === "number")
+      .map((m) => ({ label: m.label, y: m.y }));
+    const moved = applyCorrections(markers, moves);
+    if (moved.every((m, i) => m === markers[i])) return NextResponse.json({ image: toImage(img) });
+    markers = moved;
+  } else if (body.action !== "reread" && polarity === img.polarity && note === img.trader_note) {
     return NextResponse.json({ image: toImage(img) });
   }
 
@@ -76,12 +95,21 @@ export async function PATCH(req: Request, { params }: Params) {
   if (!rule) return NextResponse.json({ error: "That rule is no longer in your active checklist." }, { status: 409 });
   let reading;
   try {
-    reading = await readImage({ userId: user.id, rule, polarity, note, mime: img.mime_type, data: await readFile(img.object_key) });
+    reading = await readImage({
+      userId: user.id,
+      rule,
+      polarity,
+      note,
+      mime: img.mime_type,
+      data: await readFile(img.object_key),
+      correction: correctionNote(markers) || null,
+    });
   } catch (err) {
     console.error("[evidence] re-read failed:", err);
     return NextResponse.json({ error: "Edge couldn't read the image just now. Try again in a moment." }, { status: 502 });
   }
-  // A changed image or note needs the trader's confirmation again (REQ-LLM-4).
+  reading.markers = keepCorrected(markers, reading.markers ?? []);
+  // A changed image, note or marker needs the trader's confirmation again (REQ-LLM-4).
   await db.run(
     `UPDATE evidence_images SET polarity = ?, trader_note = ?, status = 'interpreted',
        interpretation_text = ?, interpretation_json = ?, interpretation_confirmed_at = NULL, corrected = false
