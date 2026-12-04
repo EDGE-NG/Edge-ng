@@ -15,7 +15,7 @@
  * the reading (PR-EV-3).
  */
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import AppFrame from "../../../_components/app-frame";
 import { IconCheck, IconCheckCircle, IconPencil, IconPlus, IconXCircle } from "../../../_components/icons";
 import { toast } from "../../../_components/toaster";
@@ -224,6 +224,13 @@ function ExampleCard({ ex, onChanged }: { ex: Example; onChanged: () => Promise<
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(ex.interpretation_text ?? "");
   const [busy, setBusy] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+
+  /** Leave editing and put keyboard focus back on Edit, so it isn't lost when the field goes away. */
+  function stopEditing() {
+    setEditing(false);
+    requestAnimationFrame(() => editButton.current?.focus());
+  }
 
   async function confirm(corrected?: string) {
     setBusy(true);
@@ -235,8 +242,8 @@ function ExampleCard({ ex, onChanged }: { ex: Example; onChanged: () => Promise<
       });
       if (res.status === 401) return handleSessionExpired();
       if (!res.ok) throw new Error();
-      setEditing(false);
       await onChanged();
+      stopEditing();
       toast.success(corrected ? "Reading corrected and confirmed." : "Reading confirmed.");
     } catch {
       toast.error("We could not save that. Try again.");
@@ -263,12 +270,12 @@ function ExampleCard({ ex, onChanged }: { ex: Example; onChanged: () => Promise<
             <label htmlFor={`fix-${ex.id}`} className="sr-only">
               Correct the reading
             </label>
-            <textarea id={`fix-${ex.id}`} className="input min-h-[90px] text-sm" value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} />
+            <textarea id={`fix-${ex.id}`} autoFocus className="input min-h-[90px] text-sm" value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} />
             <div className="flex flex-wrap gap-2">
               <button type="button" className="btn btn-main btn-sm" disabled={busy || !text.trim()} onClick={() => void confirm(text.trim())}>
                 Save and confirm
               </button>
-              <button type="button" className="btn btn-sm" onClick={() => setEditing(false)}>
+              <button type="button" className="btn btn-sm" onClick={stopEditing}>
                 Cancel
               </button>
             </div>
@@ -283,6 +290,7 @@ function ExampleCard({ ex, onChanged }: { ex: Example; onChanged: () => Promise<
                 </button>
               )}
               <button
+                ref={editButton}
                 type="button"
                 className="btn btn-sm"
                 disabled={busy}

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 import { PASSWORD_MIN } from "@/lib/auth";
-import { authClient } from "@/lib/supabase";
+import { anonKey, authClient, supabaseUrl } from "@/lib/supabase";
 
 function isRecoverySession(token?: string | null): boolean {
   if (!token) return false;
@@ -68,6 +69,13 @@ export async function POST(req: Request) {
     }
 
     if (!isRecovery) {
+      const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aal?.nextLevel === "aal2" && aal?.currentLevel !== "aal2") {
+        return NextResponse.json(
+          { error: "Please confirm with your 6-digit authenticator code first." },
+          { status: 403 }
+        );
+      }
       if (!currentPassword) {
         return NextResponse.json(
           { error: "Current password is required to change your password." },
@@ -77,7 +85,10 @@ export async function POST(req: Request) {
       if (!user.email) {
         return NextResponse.json({ error: "User email not found." }, { status: 400 });
       }
-      const { error: verifyErr } = await supabase.auth.signInWithPassword({
+      const verifyClient = createClient(supabaseUrl(), anonKey(), {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { error: verifyErr } = await verifyClient.auth.signInWithPassword({
         email: user.email,
         password: currentPassword,
       });
@@ -91,9 +102,21 @@ export async function POST(req: Request) {
 
     const { error } = await supabase.auth.updateUser({ password });
     if (error) {
+      if (error.code === "same_password") {
+        return NextResponse.json(
+          { error: "Choose a different password than your current one." },
+          { status: 400 }
+        );
+      }
+      if (error.code === "weak_password") {
+        return NextResponse.json(
+          { error: "Please choose a stronger password." },
+          { status: 400 }
+        );
+      }
       console.error("[update-password] Supabase error:", error);
       return NextResponse.json(
-        { error: error.message || "Failed to update password. Please try again." },
+        { error: "Failed to update password. Please try again." },
         { status: 400 }
       );
     }
