@@ -1,5 +1,7 @@
 "use client";
 
+import NoticeBanner from "../../_components/notice-banner";
+
 /**
  * Trade workspace (PRD 4.4, 4.5, F5, F6).
  * Pick the instrument; Edge's own chart sits beside "Your rules" and a ticket
@@ -365,7 +367,7 @@ export default function Workspace() {
 
             {inst && <SessionStrip assetClass={inst.assetClass} />}
 
-            {error && <p role="alert" className="mb-3 text-sm text-fail">{error}</p>}
+            {error && <NoticeBanner tone="error" className="mb-3">{error}</NoticeBanner>}
 
             <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start">
               {/* chart: keeps its own height and stays in view while the panel scrolls */}
