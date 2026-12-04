@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from "react";
 import { IconCheckCircle, IconImages, IconX, IconXCircle } from "../../../_components/icons";
 import { toast } from "../../../_components/toaster";
 import { handleSessionExpired } from "@/lib/client-auth";
+import { useDialogFocus } from "../use-dialog-focus";
 
 export interface Example {
   id: string;
@@ -54,6 +55,8 @@ export default function AddExample({
   const [busy, setBusy] = useState<"" | "read" | "save" | "cancel">("");
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useDialogFocus(box);
 
   function pick(f: File | null | undefined) {
     setError("");
@@ -130,6 +133,8 @@ export default function AddExample({
       onMouseDown={(e) => e.target === e.currentTarget && !busy && void cancel()}
     >
       <div
+        ref={box}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-title"

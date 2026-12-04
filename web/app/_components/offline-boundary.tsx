@@ -27,15 +27,16 @@ export default function OfflineBoundary() {
     return () => window.removeEventListener("offline", showOffline);
   }, []);
 
+  const dismiss = useCallback(() => setOffline(false), []);
   const connected = useCallback(() => {
     setOffline(false);
     toast.success(messages.connectionRestored, { id: "network-status" });
   }, []);
 
-  return offline ? <OfflineScreen onConnected={connected} /> : null;
+  return offline ? <OfflineScreen onConnected={connected} onDismiss={dismiss} /> : null;
 }
 
-function OfflineScreen({ onConnected }: { onConnected: () => void }) {
+function OfflineScreen({ onConnected, onDismiss }: { onConnected: () => void; onDismiss: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const pending = useRef<AbortController | null>(null);
   const nextAttempt = useRef(0);
@@ -48,11 +49,17 @@ function OfflineScreen({ onConnected }: { onConnected: () => void }) {
     pending.current = controller;
     setChecking(true);
     try {
-      await checkSiteStatus(controller.signal);
-      if (!controller.signal.aborted) {
-        dialog.current?.close();
-        onConnected();
+      const status = await checkSiteStatus(controller.signal);
+      if (controller.signal.aborted) return;
+      if (!navigator.onLine) throw new Error("Browser is offline");
+      if (status === "maintenance") {
+        // Request a fresh document so a prefetched app route cannot hide maintenance.
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+        window.location.assign("/maintenance");
+        return;
       }
+      if (status === "available") onConnected();
+      else onDismiss();
     } catch {
       if (!controller.signal.aborted) {
         nextAttempt.current = Date.now() + retrySeconds * 1000;
@@ -64,10 +71,11 @@ function OfflineScreen({ onConnected }: { onConnected: () => void }) {
         setChecking(false);
       }
     }
-  }, [onConnected]);
+  }, [onConnected, onDismiss]);
 
   useEffect(() => {
     const element = dialog.current;
+    const previousFocus = document.activeElement;
     element?.showModal();
     nextAttempt.current = Date.now() + retrySeconds * 1000;
     const interval = window.setInterval(() => {
@@ -84,6 +92,9 @@ function OfflineScreen({ onConnected }: { onConnected: () => void }) {
       pending.current?.abort();
       pending.current = null;
       element?.close();
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+        previousFocus.focus({ preventScroll: true });
+      }
     };
   }, [retry]);
 
@@ -92,9 +103,13 @@ function OfflineScreen({ onConnected }: { onConnected: () => void }) {
       ref={dialog}
       className="system-offline-dialog"
       aria-label="You are offline"
-      onCancel={(event) => event.preventDefault()}
+      onCancel={(event) => {
+        event.preventDefault();
+        onDismiss();
+      }}
     >
       <SystemPage
+        embedded
         title="You are offline"
         description="Edge cannot reach the internet. What you have typed stays on this page, and Edge keeps trying to reconnect."
         emblem={<div className="system-page-alert system-page-offline-icon"><ThemedIcon src="/system/wifi-off" size={28} /></div>}
@@ -109,6 +124,9 @@ function OfflineScreen({ onConnected }: { onConnected: () => void }) {
         <button type="button" className="btn system-page-button system-page-primary" disabled={checking} onClick={retry}>
           <ThemedIcon src="/system/refresh" size={18} />
           Try again now
+        </button>
+        <button type="button" className="btn system-page-button" onClick={onDismiss}>
+          Back to page
         </button>
       </SystemPage>
     </dialog>

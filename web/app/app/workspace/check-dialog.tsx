@@ -438,7 +438,7 @@ function Outcome({
       // No connected account yet: nothing is sent, so show the demo message.
       else if (res.ok && action === "placed") setExecution(simulateOrder(platform, side, draft, instLabel, decimals));
       if (!res.ok) {
-        setMsg(d.error || messages.saveFailed);
+        setMsg(d.error || messages.saveRejected);
         if (d.code === "expired" || d.code === "price_moved") setResolution("expired");
         if (d.code === "override_limit") setOverriding(false);
         return;

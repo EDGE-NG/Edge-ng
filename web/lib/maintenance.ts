@@ -9,3 +9,11 @@ export function maintenanceEstimate() {
   if (Number.isNaN(estimate.getTime()) || estimate.getTime() <= Date.now()) return null;
   return estimate.toISOString();
 }
+
+export function maintenanceHeaders() {
+  const estimate = maintenanceEstimate();
+  return {
+    "Cache-Control": "no-store",
+    "Retry-After": estimate ? new Date(estimate).toUTCString() : "300",
+  };
+}

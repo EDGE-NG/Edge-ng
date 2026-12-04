@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isBillingPreviewEnabled } from "./lib/billing-preview";
-import { isMaintenanceEnabled } from "./lib/maintenance";
+import { isMaintenanceEnabled, maintenanceHeaders } from "./lib/maintenance";
 
 /**
  * Auth gate (Next 16 renamed middleware -> proxy).
@@ -22,12 +22,17 @@ export async function proxy(req: NextRequest) {
 
   const maintenance = isMaintenanceEnabled();
   if (pathname === "/maintenance") {
-    return maintenance ? NextResponse.next() : NextResponse.redirect(new URL("/", req.url));
+    return maintenance
+      ? NextResponse.next()
+      : NextResponse.redirect(new URL("/", req.url));
   }
-  if (maintenance) {
-    return NextResponse.rewrite(new URL("/maintenance", req.url), {
-      headers: { "Cache-Control": "no-store" },
-    });
+
+  if (maintenance && pathname !== "/api/site-status") {
+    const init = { status: 503, headers: maintenanceHeaders() };
+    if (pathname === "/api" || pathname.startsWith("/api/") || (req.method !== "GET" && req.method !== "HEAD")) {
+      return NextResponse.json({ error: "Edge is undergoing maintenance. Try again later." }, init);
+    }
+    return NextResponse.rewrite(new URL("/maintenance", req.url), init);
   }
 
   // the chat moved to /checklist; keep old links working
@@ -101,5 +106,6 @@ export const config = {
   matcher: [
     "/", "/app/:path*", "/checklist/:path*", "/chat", "/login", "/signup",
     "/forgot-password", "/reset-password", "/verify-email", "/two-step/:path*", "/maintenance",
+    "/api/:path*", "/auth/:path*", "/privacy", "/terms",
   ],
 };

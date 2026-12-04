@@ -6,13 +6,10 @@
   --system-raised: #121815;
   --system-line: #1e2622;
   --system-outline: #2b3631;
-  --system-accent: #3fbf6f;
   --system-accent-ink: #04110a;
   --system-accent-dim: #244a33;
   --system-error: #241210;
   --system-error-line: #5a2823;
-  --system-maintenance: #0c1f15;
-  --system-maintenance-line: #1c4a2e;
 
   position: relative;
   display: grid;
@@ -31,13 +28,10 @@ html[data-theme="light"] .system-page {
   --system-raised: #eef3ef;
   --system-line: #e2e9e4;
   --system-outline: #cdd9d1;
-  --system-accent: #138142;
   --system-accent-ink: white;
   --system-accent-dim: #b9dcc6;
   --system-error: #fdeeec;
   --system-error-line: #f2c3bd;
-  --system-maintenance: #e8f5ec;
-  --system-maintenance-line: #bfe3cb;
 }
 
 .system-page-logo {
@@ -82,7 +76,7 @@ html[data-theme="light"] .system-page {
   text-align: center;
 }
 
-.system-page-card h1 {
+.system-page-title {
   font-size: 26px;
   font-weight: 600;
   letter-spacing: normal;
@@ -113,14 +107,18 @@ html[data-theme="light"] .system-page {
   background: var(--system-error);
 }
 
+.system-page .system-icon-light,
+html[data-theme="light"] .system-page .system-icon-dark {
+  display: none;
+}
+
+html[data-theme="light"] .system-page .system-icon-light {
+  display: block;
+}
+
 .system-page-offline-icon {
   border-color: var(--system-outline);
   background: var(--system-raised);
-}
-
-.system-page-maintenance-icon {
-  border-color: var(--system-maintenance-line);
-  background: var(--system-maintenance);
 }
 
 .system-page-status {
@@ -150,31 +148,44 @@ html[data-theme="light"] .system-page {
   overscroll-behavior: contain;
 }
 
+.system-page-reference-group {
+  max-width: 100%;
+  color: var(--system-muted);
+  font-size: 12px;
+}
+
 .system-page-reference {
   display: inline-flex;
   max-width: 100%;
   min-height: 32px;
   align-items: center;
-  gap: 8px;
-  padding: 7px 12px;
+  gap: 4px;
+  padding: 2px 6px 2px 12px;
   border: 1px solid var(--system-line);
   border-radius: 8px;
   background: var(--system-raised);
-  color: var(--system-muted);
-  cursor: pointer;
-  font-size: 12px;
   font-weight: 500;
   line-height: 1.2;
 }
 
-.system-page-reference > span {
-  min-width: 0;
+.system-page-reference code {
+  font: inherit;
   overflow-wrap: anywhere;
   user-select: text;
 }
 
-.system-page-reference img { flex: none; }
-.system-page-reference:disabled { cursor: default; }
+.system-page-reference button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  place-items: center;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.system-page-reference button:hover { background: var(--system-line); }
+.system-page-reference-status:not(:empty) { margin-top: 6px; }
 
 .system-page-actions {
   display: flex;
@@ -206,12 +217,12 @@ html[data-theme="light"] .system-page {
 
 .system-page .system-page-primary {
   border-color: transparent;
-  background: var(--system-accent);
+  background: var(--color-accent);
   color: var(--system-accent-ink);
 }
 
 .system-page .system-page-primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--system-accent) 88%, black);
+  background: color-mix(in srgb, var(--color-accent) 88%, black);
 }
 
 @media (max-width: 639px) {

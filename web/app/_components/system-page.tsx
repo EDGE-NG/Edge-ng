@@ -8,6 +8,7 @@ export default function SystemPage({
   reference,
   footer,
   fullWidthAction = false,
+  embedded = false,
   children,
 }: {
   title: string;
@@ -16,11 +17,14 @@ export default function SystemPage({
   reference?: ReactNode;
   footer?: ReactNode;
   fullWidthAction?: boolean;
+  embedded?: boolean;
   children: ReactNode;
 }) {
   const titleId = useId();
+  const Root = embedded ? "div" : "main";
+  const Heading = embedded ? "h2" : "h1";
   return (
-    <main className="system-page">
+    <Root className="system-page">
       <div className="system-page-logo">
         <span className="system-page-mark" aria-hidden="true">
           <span />
@@ -31,12 +35,12 @@ export default function SystemPage({
       </div>
       <section className="system-page-card" aria-labelledby={titleId}>
         {emblem}
-        <h1 id={titleId}>{title}</h1>
+        <Heading className="system-page-title" id={titleId}>{title}</Heading>
         <p className="system-page-description">{description}</p>
         {reference}
         <div className={`system-page-actions${fullWidthAction ? " system-page-actions-wide" : ""}`}>{children}</div>
         {footer}
       </section>
-    </main>
+    </Root>
   );
 }

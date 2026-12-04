@@ -187,7 +187,7 @@ export default function JournalView() {
           setNotesState((prev) => ({ ...prev, [decisionId]: { ...prev[decisionId], saving: false } }));
           return;
         }
-        toast.error(d.error || messages.saveFailed);
+        toast.error(d.error || messages.saveRejected);
         setNotesState((prev) => ({ ...prev, [decisionId]: { ...prev[decisionId], saving: false } }));
       }
     } catch {
