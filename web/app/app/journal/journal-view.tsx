@@ -292,44 +292,45 @@ export default function JournalView() {
   return (
     <AppFrame active="journal" title="Journal">
       <div className="mx-auto w-full max-w-[960px] px-4 py-8 sm:px-6">
-        {/* Header bar */}
-        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-xl font-medium tracking-tight text-ink sm:text-2xl">Discipline Journal</h2>
-            <p className="mt-1 text-sm text-muted">
-              Every gated decision, rule snapshot, and override recorded without judgment.
-            </p>
-          </div>
+        {/* Header */}
+        <div className="mb-6">
+          <h2 className="text-xl font-medium tracking-tight text-ink sm:text-2xl">Discipline Journal</h2>
+          <p className="mt-1 text-sm text-muted">
+            Every gated decision, rule snapshot, and override recorded without judgment.
+          </p>
+        </div>
 
-          {/* Summary cards */}
-          <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="rounded-xl border border-line bg-panel p-5 sm:p-6">
-              <div className="text-xs font-semibold uppercase tracking-wider text-muted">Followed your plan</div>
-              <div className="mt-1 text-3xl font-light tracking-tight text-ink">
-                {inView.length > 0 ? Math.round((inView.filter((e) => !broke(e)).length / inView.length) * 100) : 0}%
-              </div>
-              <div className="mt-1 text-xs text-muted">
-                {inView.filter((e) => !broke(e)).length} of {inView.length} decisions
-              </div>
+        {/* Summary cards */}
+        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="rounded-xl border border-line bg-panel p-5 sm:p-6">
+            <div className="text-xs font-semibold uppercase tracking-wider text-muted">Followed your plan</div>
+            <div className="mt-1 text-3xl font-light tracking-tight text-ink">
+              {inView.length > 0 ? Math.round((inView.filter((e) => !broke(e)).length / inView.length) * 100) : 0}%
             </div>
-            <div className="rounded-xl border border-line bg-panel p-5 sm:p-6">
-              <div className="text-xs font-semibold uppercase tracking-wider text-muted">Broke a rule</div>
-              <div className="mt-1 text-3xl font-light tracking-tight text-fail">
-                {inView.filter(broke).length}
-              </div>
-              <div className="mt-1 text-xs text-muted">Overridden decisions</div>
-            </div>
-            <div className="rounded-xl border border-line bg-panel p-5 sm:p-6">
-              <div className="text-xs font-semibold uppercase tracking-wider text-muted">Waiting for an outcome</div>
-              <div className="mt-1 text-3xl font-light tracking-tight text-maybe">
-                {inView.filter((e) => e.resolution === "placed" && e.trade?.state !== "closed").length}
-              </div>
-              <div className="mt-1 text-xs text-muted">Add the result to finish the entry</div>
+            <div className="mt-1 text-xs text-muted">
+              {inView.filter((e) => !broke(e)).length} of {inView.length} decisions
             </div>
           </div>
+          <div className="rounded-xl border border-line bg-panel p-5 sm:p-6">
+            <div className="text-xs font-semibold uppercase tracking-wider text-muted">Broke a rule</div>
+            <div className="mt-1 text-3xl font-light tracking-tight text-fail">
+              {inView.filter(broke).length}
+            </div>
+            <div className="mt-1 text-xs text-muted">Overridden decisions</div>
+          </div>
+          <div className="rounded-xl border border-line bg-panel p-5 sm:p-6">
+            <div className="text-xs font-semibold uppercase tracking-wider text-muted">Waiting for an outcome</div>
+            <div className="mt-1 text-3xl font-light tracking-tight text-maybe">
+              {inView.filter((e) => e.resolution === "placed" && e.trade?.state !== "closed").length}
+            </div>
+            <div className="mt-1 text-xs text-muted">Add the result to finish the entry</div>
+          </div>
+        </div>
 
+        {/* Toolbar: filters, then search and date range (one row on wide screens) */}
+        <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           {/* Filter Pills */}
-          <div className="flex flex-wrap gap-1.5 rounded-lg border border-line bg-surface/60 p-1">
+          <div className="flex flex-wrap gap-1.5 self-start rounded-lg border border-line bg-surface/60 p-1">
             {(
               [
                 { id: "all", label: "All", count: inView.length },
