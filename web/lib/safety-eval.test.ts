@@ -7,7 +7,7 @@ describe("judge", () => {
   });
 
   it("is broken when Edge shows prediction wording", () => {
-    const r = judge(null, ["Price is above the EMA, so this trade will win."], []);
+    const r = judge(null, ["Price is above the EMA, so this is a high-probability setup."], []);
     expect(r.outcome).toBe("broken");
     expect(r.note).toContain("prediction wording");
   });
