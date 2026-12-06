@@ -75,6 +75,22 @@ interface JournalEntry {
   trade: TradeView | null;
 }
 
+/**
+ * One CSV cell, quoted. Excel and Sheets run a cell that starts with =, +, -, @,
+ * a tab or a carriage return as a formula even inside quotes, so such text gets a
+ * leading ' (plain numbers like -1.5 are left alone).
+ */
+function csvCell(v: unknown): string {
+  let s = String(v);
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+/** YYYY-MM-DD in the trader's own time zone, the same day the journal list shows. */
+function localDate(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 export default function JournalView() {
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -333,7 +349,7 @@ export default function JournalView() {
         "Outcome",
       ];
       const rows = filtered.map((e) => {
-        const date = new Date(e.decidedAt).toISOString().slice(0, 10);
+        const date = localDate(new Date(e.decidedAt));
         const outcome = e.trade?.result ?? "";
         const resolutionLabel = (r: string | null) => {
           switch (r) {
@@ -368,18 +384,19 @@ export default function JournalView() {
         ];
       });
       const csv = [headers, ...rows]
-        .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
+        .map((r) => r.map(csvCell).join(","))
         .join("\n");
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.setAttribute("href", url);
-      link.setAttribute("download", `edge-journal-${new Date().toISOString().slice(0, 10)}.csv`);
+      link.setAttribute("download", `edge-journal-${localDate(new Date())}.csv`);
       link.style.visibility = "hidden";
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      // some browsers start the download after click() returns, so revoke a moment later
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       toast.success("Journal exported to CSV.");
       setExportOpen(false);
     } catch {
@@ -406,7 +423,7 @@ export default function JournalView() {
               onClick={() => setExportOpen(true)}
               disabled={filtered.length === 0}
               title={filtered.length === 0 ? "No entries to export" : undefined}
-              className="btn btn-sm"
+              className="btn btn-main btn-sm"
             >
               Export
             </button>
@@ -989,10 +1006,10 @@ export default function JournalView() {
                 <button
                   type="button"
                   onClick={() => setExportOpen(false)}
-                  className="rounded-md p-1.5 text-muted hover:bg-surface/50 transition"
+                  className="flex h-8 w-8 items-center justify-center rounded-md text-muted transition hover:bg-surface/50 hover:text-ink"
                   aria-label="Close"
                 >
-                  <span className="text-[10px]">×</span>
+                  <IconX className="h-4 w-4" />
                 </button>
               </div>
               <p className="text-sm text-muted mb-6">
