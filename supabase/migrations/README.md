@@ -76,3 +76,10 @@ For keyed market data (Twelve Data), shared by every server (`web/lib/market-cac
 3. Check **Table Editor**: the new tables appear under `public`. Check **Storage**: buckets `evidence` and `frames`.
 
 Apply each migration **once**, after its pull request is merged.
+
+## Live Auth settings (set by hand, not by a migration)
+
+The live project ignores `supabase/config.toml`, so these must be set in the dashboard to match it. Check them after any change to `config.toml` or a new Supabase project:
+
+- **Two-step login (TOTP): on.** Authentication → **Multi-Factor** → **TOTP**, enroll and verify both enabled (`[auth.mfa.totp]` in `config.toml`). Two-step setup (#35) uses only Supabase MFA, so with TOTP off it shows "Two-step login is currently unavailable" on the live site while working locally.
+- The email code settings (OTP length, expiry, secure email change) are listed in `supabase/templates/README.md`.

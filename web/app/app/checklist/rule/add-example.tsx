@@ -1,5 +1,7 @@
 "use client";
 
+import NoticeBanner from "../../../_components/notice-banner";
+
 /**
  * Add an example from a rule (Task D4, Figma 44; PR-EV-1, PR-EV-3).
  *
@@ -14,6 +16,7 @@ import { useEffect, useRef, useState } from "react";
 import { IconCheckCircle, IconImages, IconX, IconXCircle } from "../../../_components/icons";
 import { toast } from "../../../_components/toaster";
 import { handleSessionExpired } from "@/lib/client-auth";
+import { useDialogFocus } from "../use-dialog-focus";
 
 export interface Example {
   id: string;
@@ -52,6 +55,8 @@ export default function AddExample({
   const [busy, setBusy] = useState<"" | "read" | "save" | "cancel">("");
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useDialogFocus(box);
 
   function pick(f: File | null | undefined) {
     setError("");
@@ -128,6 +133,8 @@ export default function AddExample({
       onMouseDown={(e) => e.target === e.currentTarget && !busy && void cancel()}
     >
       <div
+        ref={box}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-title"
@@ -231,11 +238,7 @@ export default function AddExample({
         )}
 
         <p className="mt-4 text-sm text-maybe">Hide account numbers before you upload.</p>
-        {error && (
-          <p role="alert" className="mt-3 text-sm text-fail">
-            {error}
-          </p>
-        )}
+        {error && <NoticeBanner tone="error" className="mt-3">{error}</NoticeBanner>}
 
         <div className="mt-5 grid grid-cols-2 gap-3">
           <button type="button" className="btn" onClick={() => void cancel()} disabled={busy !== ""}>
