@@ -16,11 +16,9 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { it } from "vitest";
 import { buildFromConversation, PLAN_PROMPT_VERSION, type BuildResult, type Rule } from "@/lib/edge-builder";
 import { report, scoreCase, summarize, type CaseScore, type Produced } from "@/lib/plan-eval";
+import { callsByProvider, maskError, modelsUsed, runs, sleep } from "../runs";
 import { CASES } from "./cases";
 
-type Run = { provider: string; model: string; status: string };
-const runs = () => (globalThis as { __evalRuns?: Run[] }).__evalRuns ?? [];
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Pause between AI calls, so free-tier rate limits measure the model, not the quota. */
 const GAP_MS = Number(process.env.EVAL_GAP_MS ?? 6000);
 
@@ -38,8 +36,7 @@ async function runCase(messages: string[]): Promise<{ out: Produced; error: stri
         out = r;
         if (r.rules.length) current = r.rules;
       } catch (err) {
-        // Provider errors can name the account (e.g. a Groq org id): mask it, reports are committed.
-        error = (err instanceof Error ? err.message : String(err)).replace(/\s+/g, " ").replace(/\borg_[A-Za-z0-9]+/g, "org_…").slice(0, 300);
+        error = maskError(err);
         out = { intent: "error", rules: [], questions: [], rejected: 0 };
         break;
       }
@@ -69,19 +66,12 @@ it("plan-to-checklist test set", async () => {
     );
   }
 
-  const used = [...new Set(runs().map((r) => `${r.provider} ${r.model}`))].join(", ") || "unknown";
+  const used = modelsUsed();
   const date = new Date().toISOString().slice(0, 10);
   const failed = log.filter((l) => l.includes("AI call failed")).length;
   const notOk = runs().filter((r) => r.status !== "ok").length;
-  const byProvider = [...new Set(runs().map((r) => r.provider))]
-    .map((p) => {
-      const mine = runs().filter((r) => r.provider === p);
-      const bad = mine.filter((r) => r.status !== "ok");
-      return `${p} ${mine.length - bad.length} ok${bad.length ? `, ${bad.length} failed (${[...new Set(bad.map((r) => r.status))].join(", ")})` : ""}`;
-    })
-    .join(" · ");
   const md = [
-    report({ date, promptVersion: PLAN_PROMPT_VERSION, model: used, calls: byProvider }, scores),
+    report({ date, promptVersion: PLAN_PROMPT_VERSION, model: used, calls: callsByProvider() }, scores),
     failed ? `**${failed} case${failed === 1 ? "" : "s"} could not be scored: the AI call failed twice (see the run log). Rerun before drawing conclusions.**\n` : "",
     `## Run log\n`,
     `AI calls: ${runs().length}, not ok: ${notOk}. Each line: what Edge returned.\n`,
