@@ -24,6 +24,11 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: "@nestjs/*"
         update-types: [version-update:semver-major]
+      # @types/node must match the Node version production runs on (Vercel
+      # project settings), not the newest Node: a newer major lets code use
+      # APIs production lacks. Bump it by hand when Vercel's Node version moves.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
