@@ -1,5 +1,6 @@
 "use client";
 
+import { messages } from "@/lib/messages";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import AppFrame from "../../_components/app-frame";
@@ -148,7 +149,7 @@ export default function JournalView() {
         }
       } catch (err) {
         console.error("Failed to load journal entries", err);
-        toast.error("Network error: Failed to load journal entries. Please check your connection.");
+        toast.error("We could not load your journal. Check your connection and try again.");
       } finally {
         if (alive) setLoading(false);
       }
@@ -174,7 +175,7 @@ export default function JournalView() {
         return;
       }
       if (res.ok) {
-        toast.success("Journal notes saved successfully.");
+        toast.success("Journal notes saved.");
         setNotesState((prev) => ({ ...prev, [decisionId]: { ...prev[decisionId], saving: false, saved: true } }));
         setTimeout(() => {
           setNotesState((prev) => ({ ...prev, [decisionId]: { ...prev[decisionId], saved: false } }));
@@ -186,11 +187,11 @@ export default function JournalView() {
           setNotesState((prev) => ({ ...prev, [decisionId]: { ...prev[decisionId], saving: false } }));
           return;
         }
-        toast.error(d.error || "Failed to save journal notes.");
+        toast.error(d.error || messages.saveRejected);
         setNotesState((prev) => ({ ...prev, [decisionId]: { ...prev[decisionId], saving: false } }));
       }
     } catch {
-      toast.error("Network error: Could not save journal notes. Please check your connection.");
+      toast.error(messages.saveFailed);
       setNotesState((prev) => ({ ...prev, [decisionId]: { ...prev[decisionId], saving: false } }));
     }
   }
