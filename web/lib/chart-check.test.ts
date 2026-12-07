@@ -46,7 +46,7 @@ vi.mock("./evidence", () => ({
 
 import type { Rule } from "./edge-builder";
 import type { Candle } from "./market";
-import { checkChartRule, RULE_CHECK_TIMEOUT_MS, type Check } from "./workspace";
+import { candleTable, checkChartRule, pricesInText, RULE_CHECK_TIMEOUT_MS, unseenIndicator, type Check } from "./workspace";
 
 const rule: Rule = { item_key: "r1", category: "context", text: "Price must be above the 20 EMA", hard_gate: true, assessability: "chart", required_timeframe: null, source_span: null };
 const candles: Candle[] = Array.from({ length: 40 }, (_, i) => {
@@ -83,9 +83,17 @@ describe("checkChartRule: a failure is never a pass (REQ-LLM-2)", () => {
   });
 
   it("falls back to the next provider when the first one fails", async () => {
-    fetchMock.mockResolvedValueOnce(reply("overloaded", 503)).mockResolvedValueOnce(reply(goodPass));
+    fetchMock.mockResolvedValueOnce(reply("server error", 500)).mockResolvedValueOnce(reply(goodPass));
     expect((await check()).result).toBe("pass");
     expect(recorded.map((r) => `${r.provider} ${r.status}`)).toEqual(["google error", "openrouter ok"]);
+  });
+
+  it("a busy Gemini model (503 or 429) tries Gemini's lighter model before the next provider", async () => {
+    fetchMock.mockResolvedValueOnce(reply("overloaded", 503)).mockResolvedValueOnce(reply(goodPass));
+    expect((await check()).result).toBe("pass");
+    expect(recorded.map((r) => `${r.provider} ${r.status}`)).toEqual(["google error", "google ok"]);
+    const models = fetchMock.mock.calls.map((c) => JSON.parse(String((c[1] as RequestInit).body)).model);
+    expect(models).toEqual(["gemini-3.8-flash", "gemini-3.5-flash-lite"]);
   });
 
   it("network failure at every provider: Inconclusive", async () => {
@@ -157,5 +165,49 @@ describe("checkChartRule: a failure is never a pass (REQ-LLM-2)", () => {
   it("wrong timeframe: Inconclusive without calling the AI (PR-TW-4)", async () => {
     expectInconclusive(await check({ ...rule, required_timeframe: "4H" }));
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("checkChartRule: fixes from the chart-reading test run (Task D7)", () => {
+  /** The text Edge sent the model in its first call. */
+  const sentText = () => String(fetchMock.mock.calls[0]?.[1]?.body ?? "");
+
+  it("a rule needing an indicator Edge's chart doesn't show: Inconclusive without calling the AI (B2 case 18)", async () => {
+    for (const text of ["Price must be above the VWAP", "Volume on the entry candle above the 20-candle average", "MACD line crosses above the signal line"]) {
+      const c = await check({ ...rule, text });
+      expectInconclusive(c);
+      expect(c.reasoning).toMatch(/doesn't show/);
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("a rule using only what Edge draws still goes to the AI", async () => {
+    expect(unseenIndicator("Price above the 200 EMA and RSI under 70")).toBeNull();
+    expect(unseenIndicator("Price must stay above the vwap")).toBe("VWAP");
+  });
+
+  it("tells the model which market the chart is (B2 case 09)", async () => {
+    fetchMock.mockResolvedValue(reply(goodPass));
+    await checkChartRule({ userId: "u1", edgeId: "e1", rule, frame: { ...frame, market: "EUR/USD" }, ticket: null });
+    expect(sentText()).toContain("market EUR/USD; timeframe 1h");
+  });
+
+  it("marks the newest candle as forming, unless it has closed", () => {
+    expect(candleTable(candles, [], 5, true).text.split("\n").at(-1)).toMatch(/^40 forming \|/);
+    expect(candleTable(candles, [], 5, false).text.split("\n").at(-1)).toMatch(/^40 \|/);
+  });
+
+  it("a Fail citing a price the trader wrote in the rule is kept (B2 case 17)", async () => {
+    const retest = { ...rule, text: "Buy only on a retest of 1.20000 after price has broken above it" };
+    const fail = { ...goodPass, result: "fail", reasoning: "Price never reached 1.20000.", cited_prices: [1.2], observed_facts: ["Candles 1 to 40 stay below 1.20000."] };
+    fetchMock.mockResolvedValue(reply(fail));
+    expect((await check(retest)).result).toBe("fail");
+    // the same price is still refused when the rule doesn't mention it
+    fetchMock.mockResolvedValue(reply(fail));
+    expectInconclusive(await check());
+  });
+
+  it("reads prices from the trader's words", () => {
+    expect(pricesInText("Retest of 1.09000, stop 1,0850 and 2650 on gold")).toEqual([1.09, 1.085, 2650]);
   });
 });
