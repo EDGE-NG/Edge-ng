@@ -117,6 +117,9 @@ it("chart-reading test set", async () => {
       candles,
       indicators: indicatorsFor(k),
       decimals: k.market.decimals,
+      market: k.market.name,
+      // every test chart ends on a small candle that is still forming
+      lastForming: true,
     };
 
     let check: Check;
