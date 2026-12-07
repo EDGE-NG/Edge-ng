@@ -1,16 +1,17 @@
 "use client";
 
+import { messages } from "@/lib/messages";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import AppFrame from "../../_components/app-frame";
 import Dropdown from "../../_components/dropdown";
+import NoticeBanner from "../../_components/notice-banner";
 import BillingView from "../plans/billing-view";
 import { billingHref, type BillingPeriod, type BillingPreview } from "../plans/billing-preview";
 import {
   IconBell,
   IconCheck,
-  IconCheckCircle,
   IconCreditCard,
   IconDatabase,
   IconLogout,
@@ -229,11 +230,11 @@ export default function SettingsView({
             }
           }
         } else {
-          toast.error("Failed to load profile settings.");
+          toast.error("We could not load your profile. Try again.");
         }
       } catch (err) {
         console.error("Failed to load settings profile", err);
-        toast.error("Network error: Unable to load profile. Please check your connection.");
+        toast.error("We could not load your profile. Check your connection and try again.");
       } finally {
         if (alive) setLoading(false);
       }
@@ -247,20 +248,20 @@ export default function SettingsView({
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      toast.error("Please select a valid image (PNG, JPEG, or WebP).");
+      toast.error("Choose a PNG, JPEG, or WebP image.");
       return;
     }
 
     setUploadingAvatar(true);
     const reader = new FileReader();
     reader.onerror = () => {
-      toast.error("Failed to read the selected image file.");
+      toast.error("We could not read this image. Choose another file.");
       setUploadingAvatar(false);
     };
     reader.onload = (event) => {
       const img = new Image();
       img.onerror = () => {
-        toast.error("Failed to process image.");
+        toast.error("We could not open this image. Choose another file.");
         setUploadingAvatar(false);
       };
       img.onload = () => {
@@ -286,7 +287,7 @@ export default function SettingsView({
         const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
         setAvatarUrl(dataUrl);
         setUploadingAvatar(false);
-        toast.info("Profile photo updated. Click 'Save changes' to apply.", { duration: 3000 });
+        toast.info("Photo selected. Save your changes to apply it.", { duration: 3000 });
       };
       img.src = event.target?.result as string;
     };
@@ -324,7 +325,7 @@ export default function SettingsView({
       }
       if (res.ok) {
         setInitialProfile({ displayName, timezone, preferredMarkets, avatarUrl, theme });
-        toast.success("Profile preferences saved successfully.");
+        toast.success("Profile settings saved.");
         if (avatarUrl) {
           try {
             localStorage.setItem("edge-user-avatar", avatarUrl);
@@ -345,11 +346,11 @@ export default function SettingsView({
           handleSessionExpired();
           return;
         }
-        toast.error(d.error || "Failed to update profile settings.");
+        toast.error(d.error || messages.saveRejected);
       }
     } catch (err) {
       console.error("Failed to update profile", err);
-      toast.error("Network error: Unable to reach the server. Please check your internet connection.");
+      toast.error(messages.saveFailed);
     } finally {
       setSaving(false);
     }
@@ -363,7 +364,7 @@ export default function SettingsView({
 
   async function handleDownloadExport() {
     setExporting(true);
-    toast.info("Preparing data export...", { duration: 2000 });
+    toast.info("Preparing your data export.", { duration: 2000 });
     try {
       const res = await fetch("/api/settings/export");
       if (res.status === 401) {
@@ -382,10 +383,10 @@ export default function SettingsView({
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
-      toast.success("Data export downloaded successfully.");
+      toast.success("Data export downloaded.");
     } catch (err) {
       console.error("Export failed", err);
-      toast.error("Network error: Could not download export. Please check your internet connection.");
+      toast.error("We could not download your data. Check your connection and try again.");
     } finally {
       setExporting(false);
     }
@@ -419,12 +420,12 @@ export default function SettingsView({
         router.refresh();
       } else {
         const d = await res.json().catch(() => ({}));
-        const msg = d.error || "Failed to delete account";
+        const msg = d.error || "We could not schedule account deletion. Try again.";
         setDeleteError(msg);
         toast.error(msg);
       }
     } catch {
-      const msg = "Network error: Unable to reach server. Please check your internet connection.";
+      const msg = "We could not schedule account deletion. Check your connection and try again.";
       setDeleteError(msg);
       toast.error(msg);
     } finally {
@@ -526,7 +527,7 @@ export default function SettingsView({
                               type="button"
                               onClick={() => {
                                 setAvatarUrl(null);
-                                toast.info("Profile photo cleared. Click 'Save changes' to apply.", { duration: 3000 });
+                                toast.info("Photo cleared. Save your changes to apply it.", { duration: 3000 });
                               }}
                               className="mt-1 text-[11px] font-medium text-fail hover:underline"
                             >
@@ -714,28 +715,9 @@ export default function SettingsView({
             {tab === "security" && (
               <>
                 {passwordChangedBanner && (
-                  <div
-                    role="status"
-                    className="flex items-start justify-between gap-3 rounded-2xl border border-pass/35 bg-pass-bg px-5 py-4"
-                  >
-                    <div className="flex items-start gap-3">
-                      <IconCheckCircle className="mt-0.5 h-5 w-5 shrink-0 text-pass" />
-                      <div>
-                        <div className="text-sm font-semibold text-ink">Password changed</div>
-                        <p className="mt-0.5 text-xs text-muted">
-                          We signed you out of your other devices and sent you an email.
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setPasswordChangedBanner(false)}
-                      className="cursor-pointer text-muted hover:text-ink"
-                      aria-label="Dismiss"
-                    >
-                      <IconX className="h-4 w-4" />
-                    </button>
-                  </div>
+                  <NoticeBanner tone="success" onDismiss={() => setPasswordChangedBanner(false)}>
+                    Password changed. We signed you out of your other devices and sent you an email.
+                  </NoticeBanner>
                 )}
 
                 <section className="card p-4 sm:px-6 sm:py-5">
@@ -1195,7 +1177,7 @@ export default function SettingsView({
             onChanged={(updatedEmail) => {
               setEmail(updatedEmail);
               setShowChangeEmailModal(false);
-              toast.success("Your email address has been updated.");
+              toast.success("Email address updated.");
               router.refresh();
             }}
           />

@@ -1,5 +1,7 @@
 "use client";
 
+import NoticeBanner from "../../_components/notice-banner";
+
 /**
  * Evidence library (PRD 4.3, F4; Figma 58 to 75): show Edge what each rule
  * looks like on a chart. 1 to 6 examples per rule, each marked good or bad,
@@ -249,12 +251,13 @@ export default function EvidenceLibrary() {
         <p className="text-ink/70">Charts that show Edge what each of your rules looks like.</p>
 
         {error && (
-          <p role="alert" className="mt-4 rounded-xl bg-err-bg px-4 py-3 text-sm text-fail">
-            {error}{" "}
-            <button type="button" className="underline" onClick={() => void reload()}>
-              Try again
-            </button>
-          </p>
+          <NoticeBanner
+            tone="error"
+            className="mt-4"
+            action={<button type="button" className="underline" onClick={() => void reload()}>Try again</button>}
+          >
+            {error}
+          </NoticeBanner>
         )}
 
         {lists && examples.length === 0 ? (
@@ -1228,7 +1231,7 @@ function AddDialog({
         )}
       </div>
 
-      {error && <p role="alert" className="mt-4 text-sm text-fail">{error}</p>}
+      {error && <NoticeBanner tone="error" className="mt-4">{error}</NoticeBanner>}
 
       <div className="mt-6 grid grid-cols-2 gap-3">
         <button type="button" className="btn" onClick={onClose} disabled={reading}>
@@ -1518,7 +1521,7 @@ function DetailDialog({
               <IconCheck className="h-4 w-4" /> Reading confirmed. Edge uses this example when it checks your trades.
             </p>
           )}
-          {error && <p role="alert" className="mt-3 text-sm text-fail">{error}</p>}
+          {error && <NoticeBanner tone="error" className="mt-3">{error}</NoticeBanner>}
         </div>
       </div>
 
