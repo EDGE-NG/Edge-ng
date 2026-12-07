@@ -10,6 +10,7 @@ import MonthReview from "./month-review";
 import { OutcomeBadge, TradeOutcome } from "../../_components/trade-outcome";
 import { handleSessionExpired } from "@/lib/client-auth";
 import type { TradeView } from "@/lib/outcome";
+import { mostBrokenRule } from "@/lib/journal-stats";
 
 interface OverrideInfo {
   id: string;
@@ -287,6 +288,8 @@ export default function JournalView() {
   };
 
   const inView = entries.filter((e) => matchesSearch(e) && inDateRange(e));
+  // entries come newest first, so a tie goes to the rule overridden most recently
+  const mostBroken = mostBrokenRule(inView.filter(broke).map((e) => e.override?.rulesOverridden));
 
   const filtered = inView.filter((e) => {
     if (filter === "followed") return !broke(e);
@@ -446,7 +449,16 @@ export default function JournalView() {
             <div className="mt-1 text-3xl font-light tracking-tight text-fail">
               {inView.filter(broke).length}
             </div>
-            <div className="mt-1 text-xs text-muted">Overridden decisions</div>
+            <div className="mt-1 line-clamp-2 text-xs text-muted" title={mostBroken?.text}>
+              {mostBroken ? (
+                <>
+                  Most often: <span className="text-ink">{mostBroken.text}</span> ({mostBroken.count}{" "}
+                  {mostBroken.count === 1 ? "time" : "times"})
+                </>
+              ) : (
+                "Overridden decisions"
+              )}
+            </div>
           </div>
           <div className="rounded-xl border border-line bg-panel p-5 sm:p-6">
             <div className="text-xs font-semibold uppercase tracking-wider text-muted">Waiting for an outcome</div>
