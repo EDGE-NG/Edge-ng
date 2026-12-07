@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
-import { authClient } from "@/lib/supabase";
+import { adminClient, authClient } from "@/lib/supabase";
 import { formatKey } from "@/lib/totp";
+import { removeUnfinishedFactors } from "@/lib/two-step";
 
 /**
  * GET /api/auth/mfa/setup
@@ -35,12 +36,8 @@ export async function GET() {
       );
     }
 
-    for (const stale of totpFactors.filter((f) => f.status !== "verified")) {
-      const { error: staleErr } = await supabase.auth.mfa.unenroll({ factorId: stale.id });
-      if (staleErr) {
-        console.warn("[mfa-setup] stale unenroll failed:", staleErr);
-      }
-    }
+    // quietly: unenroll would email "authenticator removed" for an unfinished setup (#69)
+    await removeUnfinishedFactors(adminClient(), user.id, totpFactors, "mfa-setup");
 
     const { data, error } = await supabase.auth.mfa.enroll({
       factorType: "totp",

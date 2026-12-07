@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
-import { authClient } from "@/lib/supabase";
+import { adminClient, authClient } from "@/lib/supabase";
 import { formatKey } from "@/lib/totp";
-import { hasFreshTotpAal2 } from "@/lib/two-step";
+import { hasFreshTotpAal2, removeUnfinishedFactors } from "@/lib/two-step";
 
 /**
  * POST /api/auth/mfa/change-authenticator
@@ -32,12 +32,8 @@ export async function POST(req: Request) {
 
   if (body.action === "start") {
     const { data: list } = await supabase.auth.mfa.listFactors();
-    for (const stale of (list?.totp ?? []).filter((f) => f.status !== "verified")) {
-      const { error: staleErr } = await supabase.auth.mfa.unenroll({ factorId: stale.id });
-      if (staleErr) {
-        console.warn("[mfa-change-authenticator] stale unenroll failed:", staleErr);
-      }
-    }
+    // quietly: unenroll would email "authenticator removed" for an unfinished setup (#69)
+    await removeUnfinishedFactors(adminClient(), user.id, list?.totp ?? [], "mfa-change-authenticator");
 
     const res = await supabase.auth.mfa.enroll({
       factorType: "totp",
@@ -100,8 +96,12 @@ export async function POST(req: Request) {
       { status: 500 }
     );
   }
-  for (const f of list?.totp ?? []) {
-    if (f.id !== factorId) {
+  const others = (list?.totp ?? []).filter((f) => f.id !== factorId);
+  // unfinished setups go quietly; the old verified authenticator goes with
+  // unenroll, so the trader gets the true "authenticator removed" email (#69)
+  await removeUnfinishedFactors(adminClient(), user.id, others, "mfa-change-authenticator");
+  for (const f of others) {
+    if (f.status === "verified") {
       const { error: unenrollErr } = await supabase.auth.mfa.unenroll({ factorId: f.id });
       if (unenrollErr) {
         console.error("[mfa-change-authenticator] unenroll old factor failed:", unenrollErr);
