@@ -70,6 +70,27 @@ interface ProviderConfig {
   extraBody?: Record<string, unknown>;
   /** Output cap for image calls (thinking models need room before the answer). */
   visionMaxTokens?: number;
+  /**
+   * A second model on the same provider, tried when the first answers that it
+   * is overloaded or out of quota (BUSY_STATUSES), before moving to the next
+   * provider. Quotas are per model, so a lighter model usually still answers.
+   */
+  fallbackModel?: string;
+}
+
+/** "Overloaded" (503) and "out of quota / rate limited" (429). */
+const BUSY_STATUSES = [429, 503];
+
+/** The models to try on one provider, in order, without repeats. */
+export function modelsToTry(primary: string, fallback: string | undefined): string[] {
+  return fallback && fallback !== primary ? [primary, fallback] : [primary];
+}
+
+/** A provider's HTTP error, keeping the status so a busy model can be told apart. */
+class ProviderError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
 }
 
 const PROVIDERS: ProviderConfig[] = [
@@ -95,6 +116,9 @@ const PROVIDERS: ProviderConfig[] = [
     // keep Gemini's built-in thinking short, so the answer fits and comes back fast
     extraBody: { reasoning_effort: "low" },
     visionMaxTokens: 4096,
+    // 3.8 Flash ran out of capacity and quota on 7 Dec 2026 (26 of 27 calls
+    // failed with 503 or 429) while 3.5 Flash-Lite kept answering.
+    fallbackModel: process.env.GEMINI_FALLBACK_MODEL || "gemini-3.5-flash-lite",
   },
   {
     name: "openrouter",
@@ -174,61 +198,65 @@ export async function chat(messages: ChatMessage[], opts: AIOptions = {}): Promi
     promptVersion: opts.promptVersion ?? null,
   };
   const errors: string[] = [];
-  for (const p of candidates) {
-    const model = opts.models?.[p.name] || (vision ? p.visionModel : p.textModel);
-    const limitMs = attemptTimeout(timeoutMs, opts.deadline);
-    if (limitMs === 0) {
-      errors.push(`${p.name}(${model}): not tried, out of time`);
-      break;
-    }
-    const started = Date.now();
-    try {
-      const res = await fetch(p.url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${p.key}`,
-        },
-        body: JSON.stringify({
-          model,
-          messages,
-          temperature: 0.2,
-          // Explicit caps: some providers default to 65535 max_tokens, which
-          // trips OpenRouter's "can you afford this request" check on low credits.
-          max_tokens: vision ? p.visionMaxTokens ?? 1024 : 4096,
-          ...p.extraBody,
-        }),
-        signal: AbortSignal.timeout(limitMs),
-      });
-      if (!res.ok) {
-        const body = await res.text();
-        throw new Error(`${p.name} ${res.status}: ${body.slice(0, 300)}`);
+  providers: for (const p of candidates) {
+    const models = modelsToTry(opts.models?.[p.name] || (vision ? p.visionModel : p.textModel), p.fallbackModel);
+    for (const model of models) {
+      const limitMs = attemptTimeout(timeoutMs, opts.deadline);
+      if (limitMs === 0) {
+        errors.push(`${p.name}(${model}): not tried, out of time`);
+        break providers;
       }
-      const data = await res.json();
-      const text: string = data.choices?.[0]?.message?.content ?? "";
-      const usage = data.usage ?? {};
-      const runId = await recordRun({
-        ...run,
-        provider: p.name,
-        model,
-        tokensIn: usage.prompt_tokens,
-        tokensOut: usage.completion_tokens,
-        latencyMs: Date.now() - started,
-      });
-      return { text, provider: p.name, model, runId };
-    } catch (err) {
-      const timedOut = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
-      const msg = timedOut ? `timed out after ${limitMs} ms` : err instanceof Error ? err.message : String(err);
-      await recordRun({
-        ...run,
-        provider: p.name,
-        model,
-        status: timedOut ? "timeout" : "error",
-        errorCode: msg,
-        latencyMs: Date.now() - started,
-      });
-      // record this provider's failure and try the next one
-      errors.push(`${p.name}(${model}): ${msg}`);
+      const started = Date.now();
+      try {
+        const res = await fetch(p.url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${p.key}`,
+          },
+          body: JSON.stringify({
+            model,
+            messages,
+            temperature: 0.2,
+            // Explicit caps: some providers default to 65535 max_tokens, which
+            // trips OpenRouter's "can you afford this request" check on low credits.
+            max_tokens: vision ? p.visionMaxTokens ?? 1024 : 4096,
+            ...p.extraBody,
+          }),
+          signal: AbortSignal.timeout(limitMs),
+        });
+        if (!res.ok) {
+          const body = await res.text();
+          throw new ProviderError(`${p.name} ${res.status}: ${body.slice(0, 300)}`, res.status);
+        }
+        const data = await res.json();
+        const text: string = data.choices?.[0]?.message?.content ?? "";
+        const usage = data.usage ?? {};
+        const runId = await recordRun({
+          ...run,
+          provider: p.name,
+          model,
+          tokensIn: usage.prompt_tokens,
+          tokensOut: usage.completion_tokens,
+          latencyMs: Date.now() - started,
+        });
+        return { text, provider: p.name, model, runId };
+      } catch (err) {
+        const timedOut = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
+        const msg = timedOut ? `timed out after ${limitMs} ms` : err instanceof Error ? err.message : String(err);
+        await recordRun({
+          ...run,
+          provider: p.name,
+          model,
+          status: timedOut ? "timeout" : "error",
+          errorCode: msg,
+          latencyMs: Date.now() - started,
+        });
+        // record this failure; a busy model tries the provider's fallback model,
+        // anything else (timeout, bad request, server error) the next provider
+        errors.push(`${p.name}(${model}): ${msg}`);
+        if (!(err instanceof ProviderError && BUSY_STATUSES.includes(err.status))) continue providers;
+      }
     }
   }
   throw new Error(`All AI providers failed -> ${errors.join(" | ")}`);
