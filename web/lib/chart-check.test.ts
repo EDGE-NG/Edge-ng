@@ -83,9 +83,17 @@ describe("checkChartRule: a failure is never a pass (REQ-LLM-2)", () => {
   });
 
   it("falls back to the next provider when the first one fails", async () => {
-    fetchMock.mockResolvedValueOnce(reply("overloaded", 503)).mockResolvedValueOnce(reply(goodPass));
+    fetchMock.mockResolvedValueOnce(reply("server error", 500)).mockResolvedValueOnce(reply(goodPass));
     expect((await check()).result).toBe("pass");
     expect(recorded.map((r) => `${r.provider} ${r.status}`)).toEqual(["google error", "openrouter ok"]);
+  });
+
+  it("a busy Gemini model (503 or 429) tries Gemini's lighter model before the next provider", async () => {
+    fetchMock.mockResolvedValueOnce(reply("overloaded", 503)).mockResolvedValueOnce(reply(goodPass));
+    expect((await check()).result).toBe("pass");
+    expect(recorded.map((r) => `${r.provider} ${r.status}`)).toEqual(["google error", "google ok"]);
+    const models = fetchMock.mock.calls.map((c) => JSON.parse(String((c[1] as RequestInit).body)).model);
+    expect(models).toEqual(["gemini-3.8-flash", "gemini-3.5-flash-lite"]);
   });
 
   it("network failure at every provider: Inconclusive", async () => {
