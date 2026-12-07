@@ -1,18 +1,13 @@
-import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 import { clearAttempts, getUser, tooManyAttempts } from "@/lib/auth";
-import { db, json } from "@/lib/db";
-import { authClient } from "@/lib/supabase";
-
-function hashNormalizedCode(code: string): string {
-  const normalized = code.toLowerCase().replace(/[^a-z0-9]/g, "");
-  return createHash("sha256").update(normalized).digest("hex");
-}
+import { anonKey, authClient, supabaseUrl } from "@/lib/supabase";
 
 /**
  * POST /api/auth/reauthenticate
- * "Confirm it is you" (Task M6, Figma 82): verifies current password and, when
- * two-step login is active, the 6-digit authenticator code or a backup code.
+ * "Confirm it is you" (Task M6, Figma 82): verifies current password with an
+ * isolated client (persistSession: false) and, when a verified TOTP factor is
+ * enrolled, verifies the 6-digit code via Supabase MFA to upgrade to aal2.
  */
 export async function POST(req: Request) {
   const user = await getUser();
@@ -37,19 +32,20 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as {
     password?: string;
     code?: string;
-    mode?: "totp" | "backup";
   };
 
   const password = String(body.password ?? "");
   const rawCode = String(body.code ?? "").trim();
-  const mode = body.mode === "backup" ? "backup" : "totp";
 
   if (!password) {
     return NextResponse.json({ error: "Enter your password." }, { status: 400 });
   }
 
-  const supabase = await authClient();
-  const { error: pwErr } = await supabase.auth.signInWithPassword({
+  // Verify password without overwriting the cookie-bound session
+  const verifyClient = createClient(supabaseUrl(), anonKey(), {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { error: pwErr } = await verifyClient.auth.signInWithPassword({
     email: user.email,
     password,
   });
@@ -57,84 +53,35 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Incorrect password. Check it and try again." }, { status: 400 });
   }
 
-  // Check if two-step login is enabled on Supabase MFA or profiles.settings
-  let factorId: string | null = null;
-  try {
-    const { data: factors } = await supabase.auth.mfa.listFactors();
-    const verifiedTotp = factors?.totp?.find((f) => f.status === "verified");
-    if (verifiedTotp) factorId = verifiedTotp.id;
-  } catch {
-    /* ignore */
-  }
+  const supabase = await authClient();
+  const { data: factors } = await supabase.auth.mfa.listFactors();
+  const verifiedTotp = factors?.totp?.find((f) => f.status === "verified");
 
-  const profile = await db.one<{ settings: unknown }>(
-    "SELECT settings FROM profiles WHERE user_id = ?",
-    user.id
-  );
-  const settings = json(profile?.settings, {}) as {
-    two_step?: {
-      enabled?: boolean;
-      factorId?: string | null;
-      backupCodes?: { hash: string; used: boolean; usedAt?: string }[];
-    };
-  };
-  const twoStep = settings.two_step;
-  const twoStepEnabled = Boolean(factorId || twoStep?.enabled);
-
-  if (twoStepEnabled) {
-    if (!rawCode) {
+  if (verifiedTotp) {
+    const cleanCode = rawCode.replace(/\D/g, "");
+    if (!/^\d{6}$/.test(cleanCode)) {
       return NextResponse.json(
-        {
-          error:
-            mode === "backup"
-              ? "Enter one of your backup codes."
-              : "Enter the 6-digit code from your authenticator app.",
-        },
+        { error: "Enter the 6-digit code from your authenticator app." },
         { status: 400 }
       );
     }
 
-    let codeVerified = false;
-    if (mode === "backup" && Array.isArray(twoStep?.backupCodes)) {
-      const targetHash = hashNormalizedCode(rawCode);
-      const idx = twoStep.backupCodes.findIndex((c) => !c.used && c.hash === targetHash);
-      if (idx !== -1) {
-        const updatedCodes = twoStep.backupCodes.map((c, i) =>
-          i === idx ? { ...c, used: true, usedAt: new Date().toISOString() } : c
-        );
-        const nextSettings = {
-          ...settings,
-          two_step: { ...twoStep, backupCodes: updatedCodes },
-        };
-        await db.run("UPDATE profiles SET settings = ? WHERE user_id = ?", nextSettings, user.id);
-        codeVerified = true;
-      }
-    } else if (factorId || twoStep?.factorId) {
-      const fid = factorId || twoStep?.factorId;
-      if (fid) {
-        const cleanCode = rawCode.replace(/\D/g, "");
-        if (/^\d{6}$/.test(cleanCode)) {
-          const challenge = await supabase.auth.mfa.challenge({ factorId: fid });
-          if (!challenge.error && challenge.data) {
-            const verifyRes = await supabase.auth.mfa.verify({
-              factorId: fid,
-              challengeId: challenge.data.id,
-              code: cleanCode,
-            });
-            if (!verifyRes.error) codeVerified = true;
-          }
-        }
-      }
+    const challenge = await supabase.auth.mfa.challenge({ factorId: verifiedTotp.id });
+    if (challenge.error || !challenge.data) {
+      return NextResponse.json(
+        { error: "Could not verify your authenticator code. Please try again." },
+        { status: 400 }
+      );
     }
 
-    if (!codeVerified) {
+    const verifyRes = await supabase.auth.mfa.verify({
+      factorId: verifiedTotp.id,
+      challengeId: challenge.data.id,
+      code: cleanCode,
+    });
+    if (verifyRes.error) {
       return NextResponse.json(
-        {
-          error:
-            mode === "backup"
-              ? "That backup code is invalid or has already been used."
-              : "That 6-digit code is incorrect or has expired.",
-        },
+        { error: "That 6-digit code is incorrect or has expired." },
         { status: 400 }
       );
     }

@@ -12,13 +12,15 @@
  * words (REQ-LLM-3). Discard draft puts the draft back to a copy of the active
  * version.
  */
+import { messages } from "@/lib/messages";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { IconPencil, IconPlus, IconTrash, IconX } from "../../_components/icons";
 import { toast } from "../../_components/toaster";
 import { handleSessionExpired } from "@/lib/client-auth";
 import type { ChecklistView, DraftRuleView, DraftView } from "@/lib/checklist-view";
 import { GROUP_LABEL, GROUP_ORDER, chatHref } from "./shared";
+import { useDialogFocus } from "./use-dialog-focus";
 
 const CHANGE_TAG: Record<DraftRuleView["change"], string | null> = { same: null, changed: "Changed", new: "New" };
 
@@ -67,13 +69,13 @@ export function DraftEditor({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ items: rules.map((r) => ({ id: r.id, text: r.text, category: r.category })) }),
-      });
+      }).catch(() => { throw new Error(messages.saveFailed); });
       if (res.status === 401) return handleSessionExpired();
-      if (!res.ok) throw await failure(res, "We could not save that. Try again.");
+      if (!res.ok) throw await failure(res, messages.saveRejected);
       await onChanged();
       if (done) toast.success(done);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "We could not save that. Try again.");
+      toast.error(err instanceof Error ? err.message : messages.saveRejected);
     } finally {
       setBusy(false);
     }
@@ -97,7 +99,7 @@ export function DraftEditor({
       await onChanged();
       setDiscarding(false);
       onDone();
-      toast.success(`Draft discarded. Version ${activeNumber} is unchanged.`);
+      toast.success(`Draft discarded. Edge still uses version ${activeNumber} for new checks.`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "We could not discard the draft. Try again.");
     } finally {
@@ -281,6 +283,8 @@ export function ConfirmDialog({
   busy?: boolean;
   confirmDisabled?: boolean;
 }) {
+  const box = useRef<HTMLDivElement>(null);
+  useDialogFocus(box);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCancel();
     window.addEventListener("keydown", onKey);
@@ -292,6 +296,8 @@ export function ConfirmDialog({
       onMouseDown={(e) => e.target === e.currentTarget && onCancel()}
     >
       <div
+        ref={box}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-title"

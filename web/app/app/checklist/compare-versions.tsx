@@ -1,5 +1,7 @@
 "use client";
 
+import NoticeBanner from "../../_components/notice-banner";
+
 /**
  * Compare versions and approve (Task D3, Figma 47 and 48; PR-CL-3).
  *
@@ -259,10 +261,10 @@ function ApproveDialog({
         ))}
       </dl>
       {needExamples > 0 && (
-        <p className="mt-4 rounded-xl border border-maybe/40 bg-warn-bg px-3 py-2.5 text-sm text-ink/85">
+        <NoticeBanner tone="warning" className="mt-4">
           {needExamples === 1 ? "1 rule still needs examples." : `${needExamples} rules still need examples.`} You can add them after
           approving. Until then, Edge marks {needExamples === 1 ? "that rule" : "those rules"} as Needs evidence.
-        </p>
+        </NoticeBanner>
       )}
       <label className="mt-4 flex cursor-pointer items-start gap-2.5 text-sm">
         <input type="checkbox" checked={read} onChange={(e) => setRead(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]" />

@@ -1,16 +1,17 @@
 "use client";
 
+import { messages } from "@/lib/messages";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import AppFrame from "../../_components/app-frame";
 import Dropdown from "../../_components/dropdown";
+import NoticeBanner from "../../_components/notice-banner";
 import BillingView from "../plans/billing-view";
 import { billingHref, type BillingPeriod, type BillingPreview } from "../plans/billing-preview";
 import {
   IconBell,
   IconCheck,
-  IconCheckCircle,
   IconCreditCard,
   IconDatabase,
   IconLogout,
@@ -24,7 +25,13 @@ import {
   IconX,
 } from "../../_components/icons";
 import NotificationsView from "./notifications-view";
-import { ChangeEmailModal, ChangePasswordModal, ConfirmItIsYouModal } from "./security-modals";
+import {
+  BackupCodesModal,
+  ChangeAuthenticatorModal,
+  ChangeEmailModal,
+  ChangePasswordModal,
+  ConfirmItIsYouModal,
+} from "./security-modals";
 import { toast } from "../../_components/toaster";
 import { applyTheme, getStoredTheme, type Theme } from "../../_components/theme-toggle";
 import {
@@ -79,7 +86,6 @@ export default function SettingsView({
   const router = useRouter();
   const [otherTab, setOtherTab] = useState<Exclude<SettingsTab, "billing">>("profile");
   const tab = showBilling ? "billing" : otherTab;
-  const useWideLayout = (showBilling && billingPreviewOn) || tab === "notifications";
 
   function selectTab(nextTab: SettingsTab) {
     if (nextTab === "billing") {
@@ -126,12 +132,43 @@ export default function SettingsView({
   // Export State
   const [exporting, setExporting] = useState(false);
 
-  // Change Password Flow State (Task M6: Figma 80, 82, 83)
+  // Change Password & M8 Security Tab Flow State
   const [isGoogle, setIsGoogle] = useState(false);
-  const [showReauthModal, setShowReauthModal] = useState(false);
+  const [reauthPurpose, setReauthPurpose] = useState<null | "password" | "authenticator" | "backup-codes">(null);
   const [showChangePwModal, setShowChangePwModal] = useState(false);
+  const [showChangeAuthModal, setShowChangeAuthModal] = useState(false);
+  const [showBackupCodesModal, setShowBackupCodesModal] = useState(false);
   const [verifiedPassword, setVerifiedPassword] = useState("");
   const [passwordChangedBanner, setPasswordChangedBanner] = useState(false);
+  const [mfaStatus, setMfaStatus] = useState<{
+    authenticatorOn: boolean;
+    remainingCodes: number | null;
+    totalCodes: number | null;
+  }>({
+    authenticatorOn: false,
+    remainingCodes: null,
+    totalCodes: null,
+  });
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/auth/mfa/status");
+        if (res.ok && alive) {
+          const data = await res.json();
+          setMfaStatus({
+            authenticatorOn: Boolean(data.authenticatorOn),
+            remainingCodes: typeof data.remainingCodes === "number" ? data.remainingCodes : 0,
+            totalCodes: typeof data.totalCodes === "number" ? data.totalCodes : 0,
+          });
+        }
+      } catch {}
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // Change Email Flow State (Task M7: Figma 81)
   const [showChangeEmailModal, setShowChangeEmailModal] = useState(false);
@@ -193,11 +230,11 @@ export default function SettingsView({
             }
           }
         } else {
-          toast.error("Failed to load profile settings.");
+          toast.error("We could not load your profile. Try again.");
         }
       } catch (err) {
         console.error("Failed to load settings profile", err);
-        toast.error("Network error: Unable to load profile. Please check your connection.");
+        toast.error("We could not load your profile. Check your connection and try again.");
       } finally {
         if (alive) setLoading(false);
       }
@@ -211,20 +248,20 @@ export default function SettingsView({
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      toast.error("Please select a valid image (PNG, JPEG, or WebP).");
+      toast.error("Choose a PNG, JPEG, or WebP image.");
       return;
     }
 
     setUploadingAvatar(true);
     const reader = new FileReader();
     reader.onerror = () => {
-      toast.error("Failed to read the selected image file.");
+      toast.error("We could not read this image. Choose another file.");
       setUploadingAvatar(false);
     };
     reader.onload = (event) => {
       const img = new Image();
       img.onerror = () => {
-        toast.error("Failed to process image.");
+        toast.error("We could not open this image. Choose another file.");
         setUploadingAvatar(false);
       };
       img.onload = () => {
@@ -250,7 +287,7 @@ export default function SettingsView({
         const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
         setAvatarUrl(dataUrl);
         setUploadingAvatar(false);
-        toast.info("Profile photo updated. Click 'Save changes' to apply.", { duration: 3000 });
+        toast.info("Photo selected. Save your changes to apply it.", { duration: 3000 });
       };
       img.src = event.target?.result as string;
     };
@@ -288,7 +325,7 @@ export default function SettingsView({
       }
       if (res.ok) {
         setInitialProfile({ displayName, timezone, preferredMarkets, avatarUrl, theme });
-        toast.success("Profile preferences saved successfully.");
+        toast.success("Profile settings saved.");
         if (avatarUrl) {
           try {
             localStorage.setItem("edge-user-avatar", avatarUrl);
@@ -309,11 +346,11 @@ export default function SettingsView({
           handleSessionExpired();
           return;
         }
-        toast.error(d.error || "Failed to update profile settings.");
+        toast.error(d.error || messages.saveRejected);
       }
     } catch (err) {
       console.error("Failed to update profile", err);
-      toast.error("Network error: Unable to reach the server. Please check your internet connection.");
+      toast.error(messages.saveFailed);
     } finally {
       setSaving(false);
     }
@@ -327,7 +364,7 @@ export default function SettingsView({
 
   async function handleDownloadExport() {
     setExporting(true);
-    toast.info("Preparing data export...", { duration: 2000 });
+    toast.info("Preparing your data export.", { duration: 2000 });
     try {
       const res = await fetch("/api/settings/export");
       if (res.status === 401) {
@@ -346,10 +383,10 @@ export default function SettingsView({
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
-      toast.success("Data export downloaded successfully.");
+      toast.success("Data export downloaded.");
     } catch (err) {
       console.error("Export failed", err);
-      toast.error("Network error: Could not download export. Please check your internet connection.");
+      toast.error("We could not download your data. Check your connection and try again.");
     } finally {
       setExporting(false);
     }
@@ -383,12 +420,12 @@ export default function SettingsView({
         router.refresh();
       } else {
         const d = await res.json().catch(() => ({}));
-        const msg = d.error || "Failed to delete account";
+        const msg = d.error || "We could not schedule account deletion. Try again.";
         setDeleteError(msg);
         toast.error(msg);
       }
     } catch {
-      const msg = "Network error: Unable to reach server. Please check your internet connection.";
+      const msg = "We could not schedule account deletion. Check your connection and try again.";
       setDeleteError(msg);
       toast.error(msg);
     } finally {
@@ -399,21 +436,21 @@ export default function SettingsView({
   const otherDevices = sessions.filter((s) => !s.isCurrent);
 
   return (
-    <AppFrame active="settings" title="Settings">
-      <div className={`mx-auto w-full px-4 py-8 sm:px-6 ${useWideLayout ? "max-w-[1180px] xl:px-10" : "max-w-[1040px]"}`}>
+    <AppFrame active="settings" title="Settings" stableScrollbar>
+      <div className="mx-auto w-full max-w-[1180px] px-4 py-8 sm:px-6 xl:px-10">
         {/* Page Header (Figma 76 / 79 / 87) */}
-        <header className={useWideLayout ? "mb-5" : "mb-7"}>
-          <h2 className={`font-semibold tracking-tight text-ink ${useWideLayout ? "text-[28px]" : "text-2xl"}`}>Settings</h2>
+        <header className="mb-5">
+          <h2 className="text-[28px] font-semibold tracking-tight text-ink">Settings</h2>
           <p className="mt-1 text-sm text-muted">
             Manage your account, security and how Edge contacts you.
           </p>
         </header>
 
-        <div className="grid gap-6 lg:grid-cols-[210px_1fr] lg:items-start">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[210px_minmax(0,1fr)] lg:items-start">
           {/* Left Navigation Tabs */}
           <nav
             aria-label="Settings sections"
-            className={`flex gap-1 pb-2 lg:flex-col lg:pb-0 ${useWideLayout ? "flex-wrap" : "overflow-x-auto scrollbar-none lg:overflow-visible"}`}
+            className="flex flex-wrap gap-1 pb-2 lg:flex-col lg:pb-0"
           >
             {TABS.map((t) => {
               const active = tab === t.id;
@@ -423,9 +460,9 @@ export default function SettingsView({
                   type="button"
                   onClick={() => selectTab(t.id)}
                   aria-current={active ? "page" : undefined}
-                  className={`flex shrink-0 cursor-pointer items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm transition ${
+                  className={`flex shrink-0 cursor-pointer items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition ${
                     active
-                      ? "bg-panel font-medium text-ink shadow-2xs ring-1 ring-line"
+                      ? "bg-panel text-ink shadow-2xs ring-1 ring-line"
                       : "text-muted hover:bg-panel/50 hover:text-ink"
                   }`}
                 >
@@ -437,11 +474,11 @@ export default function SettingsView({
           </nav>
 
           {/* Right Tab Content */}
-          <div className="min-w-0 space-y-6">
+          <div className="min-w-0 space-y-4">
             {/* Tab 1: Profile (Figma 76) */}
             {tab === "profile" && (
               <>
-                <section className="card p-6 sm:p-8">
+                <section className="card p-4 sm:px-6 sm:py-5">
                   <div>
                     <h3 className="text-base font-semibold text-ink">Profile</h3>
                     <p className="mt-0.5 text-xs text-muted">How you appear in Edge.</p>
@@ -490,7 +527,7 @@ export default function SettingsView({
                               type="button"
                               onClick={() => {
                                 setAvatarUrl(null);
-                                toast.info("Profile photo cleared. Click 'Save changes' to apply.", { duration: 3000 });
+                                toast.info("Photo cleared. Save your changes to apply it.", { duration: 3000 });
                               }}
                               className="mt-1 text-[11px] font-medium text-fail hover:underline"
                             >
@@ -650,7 +687,7 @@ export default function SettingsView({
                 </section>
 
                 {/* This device card (Figma 76) */}
-                <section className="card p-6 sm:p-7">
+                <section className="card p-4 sm:px-6 sm:py-5">
                   <h3 className="text-base font-semibold text-ink">This device</h3>
                   <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
@@ -678,31 +715,12 @@ export default function SettingsView({
             {tab === "security" && (
               <>
                 {passwordChangedBanner && (
-                  <div
-                    role="status"
-                    className="flex items-start justify-between gap-3 rounded-2xl border border-pass/35 bg-pass-bg px-5 py-4"
-                  >
-                    <div className="flex items-start gap-3">
-                      <IconCheckCircle className="mt-0.5 h-5 w-5 shrink-0 text-pass" />
-                      <div>
-                        <div className="text-sm font-semibold text-ink">Password changed</div>
-                        <p className="mt-0.5 text-xs text-muted">
-                          We signed you out of your other devices and sent you an email.
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setPasswordChangedBanner(false)}
-                      className="cursor-pointer text-muted hover:text-ink"
-                      aria-label="Dismiss"
-                    >
-                      <IconX className="h-4 w-4" />
-                    </button>
-                  </div>
+                  <NoticeBanner tone="success" onDismiss={() => setPasswordChangedBanner(false)}>
+                    Password changed. We signed you out of your other devices and sent you an email.
+                  </NoticeBanner>
                 )}
 
-                <section className="card p-6 sm:p-8">
+                <section className="card p-4 sm:px-6 sm:py-5">
                   <div>
                     <h3 className="text-base font-semibold text-ink">Sign in</h3>
                     <p className="mt-0.5 text-xs text-muted">
@@ -732,7 +750,7 @@ export default function SettingsView({
                           type="button"
                           onClick={() => {
                             setVerifiedPassword("");
-                            setShowReauthModal(true);
+                            setReauthPurpose("password");
                           }}
                           className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface px-3.5 text-xs font-medium text-ink transition hover:bg-panel"
                         >
@@ -741,22 +759,47 @@ export default function SettingsView({
                       )}
                     </div>
 
+                    <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <div className="text-sm font-medium text-ink">Authenticator app</div>
+                        <p className="text-xs text-muted">Codes come from the app on your phone.</p>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <span className="rounded-full border border-pass/30 bg-pass-bg px-2.5 py-0.5 text-[11px] font-medium text-pass">
+                          {mfaStatus.authenticatorOn ? "On" : "Required"}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setReauthPurpose("authenticator")}
+                          className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface px-3.5 text-xs font-medium text-ink transition hover:bg-panel"
+                        >
+                          Change authenticator
+                        </button>
+                      </div>
+                    </div>
+
                     <div className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
                       <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-medium text-ink">Two-step login</span>
-                          <span className="rounded-full border border-line bg-surface px-2 py-0.5 text-[11px] font-medium text-muted">
-                            Coming soon
-                          </span>
-                        </div>
-                        <p className="text-xs text-muted">Extra protection with an authenticator app and backup codes.</p>
+                        <div className="text-sm font-medium text-ink">Backup codes</div>
+                        {mfaStatus.remainingCodes !== null && mfaStatus.totalCodes !== null && (
+                          <p className="text-xs text-muted">
+                            {mfaStatus.remainingCodes} of {mfaStatus.totalCodes} codes left. Each one works once.
+                          </p>
+                        )}
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => setReauthPurpose("backup-codes")}
+                        className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface px-3.5 text-xs font-medium text-ink transition hover:bg-panel"
+                      >
+                        View codes
+                      </button>
                     </div>
                   </div>
                 </section>
 
                 {/* Active Devices & Sessions (moved to Security tab per M5 / Figma 87) */}
-                <section className="card p-6 sm:p-8" aria-labelledby="signout-title">
+                <section className="card p-4 sm:px-6 sm:py-5" aria-labelledby="signout-title">
                   <div className="flex flex-col gap-4 border-b border-line pb-5 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2.5">
@@ -890,7 +933,7 @@ export default function SettingsView({
             {tab === "billing" && (billingPreviewOn ? (
               <BillingView key={billingPreview} preview={billingPreview} period={billingPeriod} />
             ) : (
-              <section className="card p-6 sm:p-8">
+              <section className="card p-4 sm:px-6 sm:py-5">
                 <h3 className="text-base font-semibold text-ink">Plan and billing</h3>
                 <p className="mt-1 text-xs text-muted">
                   Current membership plan and feature access.
@@ -943,7 +986,7 @@ export default function SettingsView({
             {/* Tab 5: Data and privacy (Figma 79) */}
             {tab === "privacy" && (
               <>
-                <section className="card p-6 sm:p-8">
+                <section className="card p-4 sm:px-6 sm:py-5">
                   <h3 className="text-base font-semibold text-ink">Your data</h3>
 
                   <div className="mt-5 divide-y divide-line">
@@ -973,7 +1016,7 @@ export default function SettingsView({
                   </div>
                 </section>
 
-                <section className="card border-fail/30 bg-err-bg/15 p-6 sm:p-8">
+                <section className="card border-fail/30 bg-err-bg/15 p-4 sm:px-6 sm:py-5">
                   <h3 className="text-base font-semibold text-ink">Delete account</h3>
                   <p className="mt-1 text-xs text-muted">
                     Deletes your journal, checklists and examples after 14 days. You can cancel during that time.
@@ -1067,15 +1110,44 @@ export default function SettingsView({
         )}
 
         {/* Confirm It Is You Modal (Figma 82) */}
-        {showReauthModal && (
+        {reauthPurpose && (
           <ConfirmItIsYouModal
             isGoogle={isGoogle}
-            onClose={() => setShowReauthModal(false)}
+            onClose={() => setReauthPurpose(null)}
             onConfirmed={(pw) => {
-              setVerifiedPassword(pw);
-              setShowReauthModal(false);
-              setShowChangePwModal(true);
+              const purpose = reauthPurpose;
+              setReauthPurpose(null);
+              if (purpose === "password") {
+                setVerifiedPassword(pw);
+                setShowChangePwModal(true);
+              } else if (purpose === "authenticator") {
+                setShowChangeAuthModal(true);
+              } else if (purpose === "backup-codes") {
+                setShowBackupCodesModal(true);
+              }
             }}
+          />
+        )}
+
+        {/* Set Up a New Authenticator Modal (Figma 86) */}
+        {showChangeAuthModal && (
+          <ChangeAuthenticatorModal
+            onClose={() => setShowChangeAuthModal(false)}
+            onChanged={() => {
+              setShowChangeAuthModal(false);
+              setMfaStatus((prev) => ({ ...prev, authenticatorOn: true }));
+              toast.success("Authenticator app updated. Your old authenticator is no longer active.");
+            }}
+          />
+        )}
+
+        {/* Backup Codes Modal (Figma 84 & 85) */}
+        {showBackupCodesModal && (
+          <BackupCodesModal
+            onClose={() => setShowBackupCodesModal(false)}
+            onUpdated={(remaining, total) =>
+              setMfaStatus((prev) => ({ ...prev, remainingCodes: remaining, totalCodes: total }))
+            }
           />
         )}
 
@@ -1105,7 +1177,7 @@ export default function SettingsView({
             onChanged={(updatedEmail) => {
               setEmail(updatedEmail);
               setShowChangeEmailModal(false);
-              toast.success("Your email address has been updated.");
+              toast.success("Email address updated.");
               router.refresh();
             }}
           />

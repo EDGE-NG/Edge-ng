@@ -1,5 +1,7 @@
 "use client";
 
+import NoticeBanner from "../_components/notice-banner";
+
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useId, useRef, useState } from "react";
@@ -202,7 +204,7 @@ function VerifyEmailContent() {
         throw new Error(data.error || "Failed to resend code. Please try again.");
       }
 
-      setNotice(data.message || "A new 6-digit code has been sent.");
+      setNotice(data.message || "New code sent. Check your email.");
       setTimer(60);
       setDigits(["", "", "", "", "", ""]);
       inputRefs.current[0]?.focus();
@@ -236,24 +238,8 @@ function VerifyEmailContent() {
         </p>
 
         {/* Status Alerts */}
-        {error && (
-          <p
-            id={errorId}
-            role="alert"
-            className="mt-4 rounded-xl border border-fail/40 bg-err-bg px-3.5 py-2.5 text-sm text-fail"
-          >
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p
-            id={noticeId}
-            role="status"
-            className="mt-4 rounded-xl border border-accent/40 bg-pass-bg px-3.5 py-2.5 text-sm text-accent"
-          >
-            {notice}
-          </p>
-        )}
+        {error && <NoticeBanner tone="error" id={errorId} className="mt-4">{error}</NoticeBanner>}
+        {notice && <NoticeBanner tone="success" id={noticeId} className="mt-4">{notice}</NoticeBanner>}
 
         {/* 6 Digit Inputs */}
         <form

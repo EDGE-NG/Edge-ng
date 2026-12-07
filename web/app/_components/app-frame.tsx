@@ -11,11 +11,13 @@ export default function AppFrame({
   active,
   title,
   actions,
+  stableScrollbar = false,
   children,
 }: {
   active: Section;
   title: string;
   actions?: React.ReactNode;
+  stableScrollbar?: boolean;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -67,11 +69,17 @@ export default function AppFrame({
     };
   }, []);
 
+  const scrollbarGutter = stableScrollbar ? "[scrollbar-gutter:stable]" : "";
+
   return (
     <div className="flex h-dvh overflow-hidden">
       <Sidebar active={active} user={user} open={open} onClose={() => toggle(false)} onSignOut={() => void signOut(router)} />
       <div className="relative flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 shrink-0 items-center gap-3 border-b border-line px-4 sm:px-6">
+        <header className={[
+          "flex h-16 shrink-0 items-center gap-3 border-b border-line px-4 sm:px-6",
+          stableScrollbar && "overflow-hidden",
+          scrollbarGutter,
+        ].filter(Boolean).join(" ")}>
           <MenuButton open={open} onOpen={() => toggle(true)} />
           <h1 className="truncate text-[1.05rem] font-medium tracking-[-0.02em]">{title}</h1>
           <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -79,7 +87,9 @@ export default function AppFrame({
             {actions}
           </div>
         </header>
-        <main className="flex-1 overflow-y-auto">{children}</main>
+        <main className={["flex-1 overflow-y-auto", scrollbarGutter].filter(Boolean).join(" ")}>
+          {children}
+        </main>
       </div>
     </div>
   );

@@ -297,7 +297,7 @@ export default function AlertsView() {
   const load = useCallback(
     () =>
       fetchAlerts().then(apply, () => {
-        toast.error("Network error: couldn't load your alerts.");
+        toast.error("We could not load your alerts. Check your connection and try again.");
         setLoading(false);
       }),
     [apply]
@@ -334,7 +334,7 @@ export default function AlertsView() {
       const perm = await Notification.requestPermission();
       if (perm !== "granted") {
         setDevice(perm === "denied" ? "denied" : "off");
-        toast.error("Notifications weren't allowed in this browser.");
+        toast.error("Notifications are blocked. Allow them in your browser settings.");
         return;
       }
       await navigator.serviceWorker.ready;
@@ -345,12 +345,12 @@ export default function AlertsView() {
       if (ok) {
         if (!data.prefs.push) await api("/api/alerts/prefs", { method: "PATCH", body: JSON.stringify({ push: true }) });
         setDevice("on");
-        toast.success("This device will get Edge alerts.");
+        toast.success("Alerts turned on for this device.");
         load();
       }
     } catch (err) {
       console.error(err);
-      toast.error("This browser couldn't turn on notifications.");
+      toast.error("We could not turn on alerts. Check your browser settings and try again.");
     } finally {
       setBusy(null);
     }
@@ -375,7 +375,7 @@ export default function AlertsView() {
   async function sendTest() {
     setBusy("test");
     const r = await api<{ sent: number }>("/api/alerts/push/test", { method: "POST" });
-    if (r) toast.success("Test sent. It should pop up in a few seconds.");
+    if (r) toast.success("Test alert sent. Check your device notifications.");
     setBusy(null);
   }
 
@@ -408,7 +408,7 @@ export default function AlertsView() {
     if (r) {
       if (r.result.alerted) toast.success(`${m.label} passes your checklist's chart rules. Alert sent.`);
       else if (r.result.error) toast.error(r.result.error);
-      else toast.success("Checked.");
+      else toast.success("Chart check complete.");
       await load();
       setExpanded(m.id);
     }
