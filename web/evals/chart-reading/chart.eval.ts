@@ -18,72 +18,33 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { it, vi } from "vitest";
 import type { Rule } from "@/lib/edge-builder";
-import type { EvidenceImage } from "@/lib/evidence";
 import { chartReport, routeOf, summarizeCharts, type ChartCaseScore } from "@/lib/chart-eval";
-import { indicatorsFromRules } from "@/lib/market";
 import { prepareForModel } from "@/lib/model-images";
 import { checkChartRule, CHECK_PROMPT_VERSION, type Check } from "@/lib/workspace";
 import { callErrors, callsByProvider, maskError, modelsUsed, runs, sleep } from "../runs";
-import type { DbOne } from "../setup";
-import { CASES, EXAMPLE_SEEDS, KINDS, type RuleKind } from "./cases";
+import { CASES } from "./cases";
+import { addExamples, indicatorsFor, installDbOne, itemKey } from "./examples";
 import { renderChart } from "./render";
 
-/** The trader's example images, kept in memory instead of the database and storage. */
-const store = vi.hoisted(() => ({
-  images: new Map<string, EvidenceImage[]>(), // by item_key
-  files: new Map<string, Buffer>(), // by object key
-}));
-vi.mock("@/lib/evidence", async (original) => ({
-  ...(await original<typeof import("@/lib/evidence")>()),
-  activeImages: async (_edgeId: string, itemKey?: string) => store.images.get(itemKey ?? "") ?? [],
-  readFile: async (key: string) => {
-    const f = store.files.get(key);
-    if (!f) throw new Error(`no test file ${key}`);
-    return f;
-  },
-}));
-// the chart check looks up each example's file: SELECT object_key, mime_type FROM evidence_images WHERE id = ?
-(globalThis as { __evalDbOne?: DbOne }).__evalDbOne = (text, ...args) =>
-  text.includes("FROM evidence_images") && store.files.has(`eval/${args[0]}.png`)
-    ? { object_key: `eval/${args[0]}.png`, mime_type: "image/png" }
-    : undefined;
+// the trader's example images come from memory (examples.ts), not the database and storage
+vi.mock("@/lib/evidence", async (original) => {
+  const { store } = await import("./examples");
+  return {
+    ...(await original<typeof import("@/lib/evidence")>()),
+    activeImages: async (_edgeId: string, key?: string) => store.images.get(key ?? "") ?? [],
+    readFile: async (key: string) => {
+      const f = store.files.get(key);
+      if (!f) throw new Error(`no test file ${key}`);
+      return f;
+    },
+  };
+});
+installDbOne();
 
 const GAP_MS = Number(process.env.EVAL_GAP_MS ?? 6000);
 const IMAGES = !process.env.EVAL_NO_IMAGE;
 const SAVE = !!process.env.EVAL_SAVE_CHARTS;
 const chartsDir = new URL("../results/charts/", import.meta.url);
-
-const itemKey = (k: RuleKind) => `rule-${KINDS.indexOf(k) + 1}`;
-const indicatorsFor = (k: RuleKind) => indicatorsFromRules([k.rule]);
-
-/** Draw and store one rule's confirmed examples (once per rule). */
-async function addExamples(k: RuleKind): Promise<void> {
-  const key = itemKey(k);
-  if (store.images.has(key)) return;
-  const list: EvidenceImage[] = [];
-  for (const polarity of ["valid", "invalid"] as const) {
-    const ex = k.examples[polarity];
-    const id = `${key}-${polarity}`;
-    const png = await renderChart(ex.make(EXAMPLE_SEEDS[polarity]), indicatorsFor(k), k.market.decimals);
-    store.files.set(`eval/${id}.png`, png);
-    if (SAVE) writeFileSync(new URL(`example-${id}.png`, chartsDir), png);
-    list.push({
-      id,
-      item_key: key,
-      polarity,
-      status: "confirmed",
-      width: null,
-      height: null,
-      trader_note: null,
-      interpretation_text: ex.text,
-      reading: null,
-      confirmed: true,
-      corrected: false,
-      created_at: new Date().toISOString(),
-    });
-  }
-  store.images.set(key, list);
-}
 
 it("chart-reading test set", async () => {
   const only = process.env.EVAL_CASE;
@@ -97,7 +58,7 @@ it("chart-reading test set", async () => {
   let retried = 0;
   for (const c of cases) {
     const k = c.kind;
-    await addExamples(k);
+    await addExamples(k, SAVE ? chartsDir : undefined);
     const candles = c.make();
     const png = await renderChart(candles, indicatorsFor(k), k.market.decimals);
     if (SAVE) writeFileSync(new URL(`${c.id}.png`, chartsDir), png);
@@ -117,6 +78,9 @@ it("chart-reading test set", async () => {
       candles,
       indicators: indicatorsFor(k),
       decimals: k.market.decimals,
+      market: k.market.name,
+      // every test chart ends on a small candle that is still forming
+      lastForming: true,
     };
 
     let check: Check;
