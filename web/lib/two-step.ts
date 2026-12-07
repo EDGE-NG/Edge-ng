@@ -72,6 +72,9 @@ export async function hasFreshTotpAal2(supabase: SupabaseClient): Promise<boolea
  * verified authenticator is still removed with `mfa.unenroll`, so that email
  * stays true (V2-ST-5, #69).
  *
+ * Pass factors from `mfa.listFactors()`'s `.all` (filtered to TOTP): its
+ * `.totp` list holds only VERIFIED factors, so unfinished ones never show there.
+ *
  * `factors` come from the signed-in trader's own `mfa.listFactors()`, and the
  * admin call is scoped to their user id. Failures are logged, not thrown:
  * a leftover unfinished factor does no harm.

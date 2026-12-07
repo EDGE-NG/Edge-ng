@@ -37,7 +37,13 @@ export async function GET() {
     }
 
     // quietly: unenroll would email "authenticator removed" for an unfinished setup (#69)
-    await removeUnfinishedFactors(adminClient(), user.id, totpFactors, "mfa-setup");
+    // listFactors() puts only VERIFIED factors in .totp; unfinished ones are only in .all
+    await removeUnfinishedFactors(
+      adminClient(),
+      user.id,
+      (factorsData?.all ?? []).filter((f) => f.factor_type === "totp"),
+      "mfa-setup"
+    );
 
     const { data, error } = await supabase.auth.mfa.enroll({
       factorType: "totp",

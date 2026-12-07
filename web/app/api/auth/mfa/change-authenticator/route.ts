@@ -33,7 +33,13 @@ export async function POST(req: Request) {
   if (body.action === "start") {
     const { data: list } = await supabase.auth.mfa.listFactors();
     // quietly: unenroll would email "authenticator removed" for an unfinished setup (#69)
-    await removeUnfinishedFactors(adminClient(), user.id, list?.totp ?? [], "mfa-change-authenticator");
+    // listFactors() puts only VERIFIED factors in .totp; unfinished ones are only in .all
+    await removeUnfinishedFactors(
+      adminClient(),
+      user.id,
+      (list?.all ?? []).filter((f) => f.factor_type === "totp"),
+      "mfa-change-authenticator"
+    );
 
     const res = await supabase.auth.mfa.enroll({
       factorType: "totp",
@@ -96,7 +102,7 @@ export async function POST(req: Request) {
       { status: 500 }
     );
   }
-  const others = (list?.totp ?? []).filter((f) => f.id !== factorId);
+  const others = (list?.all ?? []).filter((f) => f.factor_type === "totp" && f.id !== factorId);
   // unfinished setups go quietly; the old verified authenticator goes with
   // unenroll, so the trader gets the true "authenticator removed" email (#69)
   await removeUnfinishedFactors(adminClient(), user.id, others, "mfa-change-authenticator");
