@@ -1,0 +1,51 @@
+.edge-connections-notice {
+  display: flex;
+  gap: 16px;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: var(--color-panel);
+  padding: 22px;
+}
+
+.edge-connections-notice-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  color: var(--color-accent);
+}
+
+.edge-connections-provider {
+  min-height: 112px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--color-surface);
+  padding: 16px;
+}
+
+.edge-connections-badge {
+  display: inline-flex;
+  min-height: 26px;
+  align-items: center;
+  gap: 5px;
+  border-radius: 999px;
+  background: var(--color-panel);
+  padding: 4px 10px;
+  color: var(--color-muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.edge-connections-footnote {
+  border-radius: 12px;
+  background: var(--color-panel);
+  padding: 16px 18px;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}

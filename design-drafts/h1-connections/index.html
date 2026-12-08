@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="software">
+  <title>Edge Connections — H1 design draft</title>
+  <style>
+    :root { font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color-scheme: dark; }
+    html[data-theme="dark"] { --bg:#030504; --side:#0b0d0c; --card:#0a0e0c; --raised:#121815; --line:#1e2622; --ink:#f2f5f3; --muted:#9aa39e; --accent:#7be495; --button:#3fbf6f; --warn:#d7f35c; --warnbg:#202516; --bad:#f2796d; --badbg:#281a19; --soft:#121815; }
+    html[data-theme="light"] { color-scheme:light; --bg:#f5f8f6; --side:#fff; --card:#fff; --raised:#edf3ef; --line:#e2e9e4; --ink:#0d1511; --muted:#55605a; --accent:#15803d; --button:#168a47; --warn:#687d00; --warnbg:#f5f9dd; --bad:#cf3b2b; --badbg:#fff1ee; --soft:#edf3ef; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font-size:14px; }
+    button, input { font:inherit; }
+    button { cursor:pointer; }
+    button:focus-visible, input:focus-visible, a:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+    .preview { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:10px 22px; border-bottom:1px solid var(--line); background:var(--raised); }
+    .preview strong { font-size:12px; letter-spacing:.07em; text-transform:uppercase; }
+    .preview span { color:var(--muted); font-size:12px; }
+    .preview select, .preview button { border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--ink); padding:8px 12px; }
+    .preview select { margin-left:auto; min-width:205px; }
+    .shell { display:grid; grid-template-columns:260px minmax(0,1fr); min-height:calc(100vh - 55px); }
+    .sidebar { padding:26px 16px; border-right:1px solid var(--line); background:var(--side); }
+    .brand { display:flex; align-items:center; gap:10px; margin:0 10px 37px; font-size:22px; font-weight:700; letter-spacing:-.03em; }
+    .brandmark { display:block; width:29px; height:29px; flex:none; padding-top:2px; }
+    .brandmark::before { content:""; display:block; width:26px; height:5px; border-radius:4px; background:#d7f35c; box-shadow:0 9px 0 #8ce36b,0 18px 0 #3fbf6f; }
+    .navlabel { margin:25px 12px 8px; color:var(--muted); font-size:10px; font-weight:700; letter-spacing:.13em; text-transform:uppercase; }
+    .navitem { display:flex; align-items:center; gap:12px; width:100%; min-height:40px; padding:0 13px; border:0; border-radius:10px; background:transparent; color:var(--muted); text-align:left; text-decoration:none; }
+    .navitem.active { background:var(--raised); color:var(--ink); font-weight:650; }
+    .navitem .glyph { width:16px; text-align:center; font-size:17px; }
+    main { width:min(1100px,calc(100% - 80px)); margin-left:40px; padding:40px 0 90px; }
+    .crumb { display:none; }
+    .crumb b { color:var(--ink); font-weight:600; }
+    .heading { display:flex; align-items:flex-start; justify-content:space-between; gap:24px; margin-bottom:22px; }
+    h1 { margin:0 0 7px; font-size:28px; letter-spacing:-.035em; line-height:1.14; }
+    .subtitle { margin:0; color:var(--muted); max-width:610px; line-height:1.5; }
+    .button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:42px; padding:0 17px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--ink); font-weight:650; white-space:nowrap; transition:transform .16s,background .16s; }
+    .button:hover:not(:disabled) { transform:translateY(-2px); background:var(--raised); }
+    .button:active:not(:disabled) { transform:translateY(0); }
+    .button.primary { border-color:var(--button); background:var(--button); color:#05220e; }
+    .button.primary:hover:not(:disabled) { background:var(--accent); }
+    .button:disabled { opacity:.48; cursor:not-allowed; }
+    .button.ghost { background:transparent; }
+    .notice { display:flex; align-items:flex-start; gap:14px; padding:17px 19px; border:1px solid var(--line); border-radius:14px; background:var(--raised); margin-bottom:29px; }
+    .notice.warn { border-color:color-mix(in srgb,var(--warn) 40%,var(--line)); background:var(--warnbg); }
+    .notice.bad { border-color:color-mix(in srgb,var(--bad) 40%,var(--line)); background:var(--badbg); }
+    .notice .symbol { flex:none; width:26px; height:26px; border-radius:50%; display:grid; place-items:center; background:var(--card); color:var(--warn); font-weight:800; }
+    .notice.bad .symbol { color:var(--bad); }
+    .notice strong { display:block; font-size:14px; margin-bottom:4px; }
+    .notice p { margin:0; color:var(--muted); font-size:13px; line-height:1.5; }
+    .sectionhead { display:flex; align-items:center; justify-content:space-between; gap:20px; margin:0 0 15px; }
+    h2 { margin:0; font-size:16px; font-weight:660; letter-spacing:-.02em; }
+    .count { color:var(--muted); font-size:12px; }
+    .card { border:1px solid var(--line); border-radius:16px; background:var(--card); }
+    .empty { display:flex; align-items:center; gap:20px; padding:28px; min-height:162px; }
+    .empty-icon { flex:none; display:grid; place-items:center; width:58px; height:58px; border:1px solid var(--line); border-radius:15px; color:var(--accent); font-size:28px; background:var(--soft); }
+    .empty h3 { margin:0 0 7px; font-size:16px; }
+    .empty p { margin:0; color:var(--muted); line-height:1.5; }
+    .account { display:flex; align-items:center; gap:17px; min-height:90px; padding:18px 22px; }
+    .account + .account { border-top:1px solid var(--line); }
+    .platform-icon { display:grid; place-items:center; flex:none; width:44px; height:44px; border-radius:12px; border:1px solid var(--line); background:var(--raised); color:var(--ink); font-weight:800; font-size:15px; }
+    .account-main { min-width:0; flex:1; }
+    .account-main strong { display:block; font-size:14px; margin-bottom:5px; }
+    .account-main small { color:var(--muted); font-size:12px; }
+    .account-right { display:flex; align-items:center; gap:15px; }
+    .status { display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border-radius:99px; background:var(--soft); color:var(--accent); font-size:12px; font-weight:650; }
+    .status.warn { background:var(--warnbg); color:var(--warn); }
+    .status.bad { background:var(--badbg); color:var(--bad); }
+    .account .button { min-height:34px; padding:0 12px; font-size:12px; }
+    .helper { margin:15px 0 0; color:var(--muted); font-size:12px; line-height:1.5; }
+    .platforms { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+    .platform { display:flex; flex-direction:column; align-items:flex-start; min-height:145px; padding:18px; border:1px solid var(--line); border-radius:14px; background:var(--card); color:var(--ink); text-align:left; transition:transform .16s,border-color .16s; }
+    .platform:hover:not(:disabled) { transform:translateY(-2px); border-color:var(--accent); }
+    .platform:disabled { cursor:not-allowed; opacity:.55; }
+    .platform strong { margin:12px 0 4px; font-size:14px; }
+    .platform small { color:var(--muted); line-height:1.4; }
+    .flow { max-width:none; }
+    .settings-layout { display:grid; grid-template-columns:200px minmax(0,1fr); gap:32px; }
+    .settings-menu { display:flex; flex-direction:column; gap:4px; }
+    .settings-menu a { display:flex; align-items:center; min-height:42px; padding:0 12px; border-radius:10px; color:var(--muted); text-decoration:none; }
+    .settings-menu a.active { background:var(--raised); color:var(--ink); font-weight:650; border:1px solid var(--line); }
+    .settings-content { min-width:0; }
+    .flow-head { display:flex; align-items:center; gap:13px; margin-bottom:24px; }
+    .flow-head h2 { font-size:20px; }
+    .flow-head p { color:var(--muted); margin:4px 0 0; font-size:13px; }
+    .formcard { padding:26px; }
+    .steps { display:flex; align-items:center; gap:9px; margin:0 0 22px; color:var(--muted); font-size:12px; }
+    .steps b { display:grid; place-items:center; width:22px; height:22px; background:var(--soft); color:var(--accent); border-radius:50%; }
+    .steps .line { width:27px; height:1px; background:var(--line); }
+    .field { display:block; margin:20px 0; }
+    .field span { display:block; font-size:13px; font-weight:620; margin-bottom:8px; }
+    .field input { width:100%; min-height:43px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--ink); padding:0 12px; }
+    .field small { display:block; margin-top:7px; color:var(--muted); line-height:1.45; }
+    .form-actions { display:flex; gap:10px; margin-top:25px; }
+    .rule-list { margin:16px 0 0; padding-left:19px; color:var(--muted); line-height:1.8; }
+    .split { display:grid; grid-template-columns:1fr 250px; gap:22px; }
+    .sidecard { padding:20px; }
+    .sidecard strong { display:block; margin-bottom:10px; }
+    .sidecard p { color:var(--muted); font-size:12px; line-height:1.5; }
+    .draft-note { display:inline-block; margin-top:28px; color:var(--muted); font-size:11px; }
+    [hidden] { display:none !important; }
+    @media(max-width:1100px) { main { width:calc(100% - 48px); margin-left:24px; } .settings-layout { grid-template-columns:170px minmax(0,1fr); gap:20px; } .platforms { grid-template-columns:repeat(2,minmax(0,1fr)); } .split { grid-template-columns:1fr; } }
+    @media(max-width:780px) { .shell { display:block; } .sidebar { display:none; } main { width:auto; margin:0; padding:28px 18px 65px; } .settings-layout { display:block; } .settings-menu { flex-direction:row; overflow:auto; margin-bottom:24px; } .settings-menu a { white-space:nowrap; } .heading { display:block; } .heading .button { margin-top:18px; width:100%; } .platforms { grid-template-columns:1fr; } .account { align-items:flex-start; flex-wrap:wrap; } .account-right { width:100%; justify-content:space-between; padding-left:61px; } .preview select { margin-left:0; width:100%; } .form-actions { flex-direction:column; } .form-actions .button { width:100%; } }
+  </style>
+</head>
+<body>
+  <div class="preview" aria-label="Design preview controls">
+    <strong>H1 / Connections</strong><span>Review draft · not a live product screen</span>
+    <select id="screen" aria-label="Preview screen">
+      <option value="launch">01 — Launch state</option>
+      <option value="accounts">02 — Accounts (sample)</option>
+      <option value="empty">03 — Country availability</option>
+      <option value="choose">04 — Choose platform</option>
+      <option value="binance">05 — Binance method</option>
+      <option value="bybit">06 — Bybit sign-in</option>
+      <option value="okx">07 — OKX sign-in</option>
+      <option value="ctrader">08 — cTrader sign-in</option>
+      <option value="expired">09 — Expired connection</option>
+      <option value="disconnect">10 — Disconnect confirmation</option>
+    </select>
+    <button id="theme" type="button" aria-label="Switch to light theme">Light theme</button>
+  </div>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="brand"><span class="brandmark" aria-hidden="true"></span>Edge</div>
+      <a class="navitem" href="#"><span class="glyph">▦</span>Dashboard</a>
+      <a class="navitem" href="#"><span class="glyph">▤</span>Trade workspace</a>
+      <a class="navitem" href="#"><span class="glyph">▥</span>Journal</a>
+      <div class="navlabel">Your edge</div>
+      <a class="navitem" href="#"><span class="glyph">☷</span>Checklist</a>
+      <a class="navitem" href="#"><span class="glyph">◇</span>Evidence library</a>
+      <div class="navlabel">Account</div>
+      <a class="navitem active" href="#" aria-current="page"><span class="glyph">⚙</span>Settings</a>
+    </aside>
+    <main>
+      <div class="crumb">Settings&nbsp; / &nbsp;<b>Connections</b></div>
+      <div class="heading">
+        <div><h1>Settings</h1><p class="subtitle">Manage your account, security and how Edge contacts you.</p></div>
+        <button class="button primary" id="add" type="button">＋ Add account</button>
+      </div>
+      <div class="settings-layout">
+        <nav class="settings-menu" aria-label="Settings sections">
+          <a href="#">Profile</a><a href="#">Security</a><a href="#">Notifications</a>
+          <a href="#" class="active" aria-current="page">Connections</a>
+          <a href="#">Plan and billing</a><a href="#">Team</a><a href="#">Data and privacy</a>
+        </nav>
+        <div class="settings-content">
+
+      <section id="launch" class="screen">
+        <div class="sectionhead"><h2>Broker connections</h2></div>
+        <div class="notice warn" role="status"><span class="symbol">!</span><div><strong>Unavailable for now</strong><p>Country eligibility, provider approval and the broker requirements are still being confirmed. Connections cannot be started yet.</p></div></div>
+        <div class="sectionhead"><h2>Connected accounts</h2><span class="count">0 accounts</span></div>
+        <div class="card empty"><div class="empty-icon">⇄</div><div><h3>No accounts connected</h3><p>Connection options will appear here when order connections become available.</p></div></div>
+        <p class="helper">All country switches start off. This is an H1 design draft for review.</p>
+      </section>
+
+      <section id="empty" class="screen" hidden>
+        <div class="sectionhead"><h2>Country availability</h2><span class="count">Off</span></div>
+        <div class="notice warn" role="status"><span class="symbol">!</span><div><strong>Your country · Off</strong><p>Broker connections cannot be enabled for this region yet.</p></div></div>
+        <div class="card formcard"><h2>Release checks</h2><ul class="rule-list"><li>Country legality must be confirmed.</li><li>Provider permissions must be confirmed.</li><li>D2 broker requirements need owner sign-off.</li><li>M5 must verify current platform instructions and limits.</li></ul></div>
+      </section>
+
+      <section id="accounts" class="screen" hidden>
+        <div class="sectionhead"><h2>Connected accounts</h2><span class="count">2 sample accounts</span></div>
+        <div class="card">
+          <div class="account"><span class="platform-icon">B</span><div class="account-main"><strong>Binance · Spot Testnet</strong><small>Sample account for layout review</small></div><div class="account-right"><span class="status"><span aria-hidden="true">✓</span> Connected</span><button class="button ghost" data-screen="disconnect">Disconnect</button></div></div>
+          <div class="account"><span class="platform-icon">BY</span><div class="account-main"><strong>Bybit · Demo</strong><small>Sample account for layout review</small></div><div class="account-right"><span class="status warn"><span aria-hidden="true">!</span> Connection expired</span><button class="button ghost" data-screen="expired">Reconnect</button></div></div>
+        </div>
+        <p class="helper">Connected accounts appear in the workspace account picker. Account names here are examples, not real account data.</p>
+      </section>
+
+      <section id="choose" class="screen" hidden>
+        <div class="sectionhead"><h2>Choose a platform</h2></div>
+        <div class="platforms">
+          <button class="platform" data-screen="binance"><span class="platform-icon">B</span><strong>Binance</strong><small>API key or Binance Link · D10/M5 decision pending</small></button>
+          <button class="platform" data-screen="bybit"><span class="platform-icon">BY</span><strong>Bybit</strong><small>Broker-programme sign-in · D10 approval pending</small></button>
+          <button class="platform" data-screen="okx"><span class="platform-icon">O</span><strong>OKX</strong><small>Broker-programme sign-in · D10 approval pending</small></button>
+          <button class="platform" data-screen="ctrader"><span class="platform-icon">cT</span><strong>cTrader</strong><small>Sign-in · Spotware approval pending</small></button>
+          <button class="platform" disabled><span class="platform-icon">TL</span><strong>TradeLocker</strong><small>Connection method awaiting decision</small></button>
+          <button class="platform" disabled><span class="platform-icon">MT</span><strong>Match-Trader</strong><small>Connection method awaiting decision</small></button>
+        </div>
+        <p class="helper">The cards open review states only. No connection can be started until eligibility and approvals are confirmed.</p>
+      </section>
+
+      <section id="binance" class="screen flow" hidden>
+        <div class="flow-head"><span class="platform-icon">B</span><div><h2>Connect Binance</h2><p>Connection method under review</p></div></div>
+        <div class="card formcard">
+          <div class="notice warn"><span class="symbol">!</span><div><strong>Method decision pending</strong><p>D10 will decide between a trade-only API key flow and Binance Link. M5 will verify the current instructions and exact fields.</p></div></div>
+          <p class="helper">No key or secret should be entered in this draft.</p>
+          <div class="form-actions"><button class="button primary" type="button" disabled>Connect account</button><button class="button" type="button" data-screen="choose">Back to platforms</button></div>
+        </div>
+      </section>
+
+      <section id="bybit" class="screen flow" hidden><div class="flow-head"><span class="platform-icon">BY</span><div><h2>Connect Bybit</h2><p>Provisional broker-programme sign-in</p></div></div><div class="card formcard"><p style="margin:0;color:var(--muted);line-height:1.55">Bybit sign-in depends on D10 approval and country eligibility. The trader would sign in on Bybit’s page and return to Edge to confirm the linked account.</p><div class="form-actions"><button class="button primary" disabled>Continue to Bybit</button><button class="button" data-screen="choose">Back to platforms</button></div></div></section>
+      <section id="okx" class="screen flow" hidden><div class="flow-head"><span class="platform-icon">O</span><div><h2>Connect OKX</h2><p>Provisional broker-programme sign-in</p></div></div><div class="card formcard"><p style="margin:0;color:var(--muted);line-height:1.55">OKX sign-in depends on D10 approval and country eligibility. The trader would sign in on OKX’s page and return to Edge to confirm the linked account.</p><div class="form-actions"><button class="button primary" disabled>Continue to OKX</button><button class="button" data-screen="choose">Back to platforms</button></div></div></section>
+      <section id="ctrader" class="screen flow" hidden><div class="flow-head"><span class="platform-icon">cT</span><div><h2>Connect cTrader</h2><p>Provisional provider sign-in</p></div></div><div class="card formcard"><p style="margin:0;color:var(--muted);line-height:1.55">cTrader sign-in depends on Spotware approval and country eligibility. The trader would sign in on cTrader’s page and return to Edge to confirm the linked account.</p><div class="form-actions"><button class="button primary" disabled>Continue to cTrader</button><button class="button" data-screen="choose">Back to platforms</button></div></div></section>
+      <section id="expired" class="screen flow" hidden><div class="flow-head"><span class="platform-icon">BY</span><div><h2>Connection expired</h2><p>Bybit · sample account</p></div></div><div class="notice bad" role="alert"><span class="symbol">!</span><div><strong>Edge cannot send an order through this account</strong><p>Reconnect the account before choosing it in the trade workspace.</p></div></div><div class="form-actions"><button class="button primary" data-screen="bybit">Reconnect account</button><button class="button" data-screen="accounts">Back to accounts</button></div></section>
+      <section id="disconnect" class="screen flow" hidden><div class="flow-head"><span class="platform-icon">B</span><div><h2>Disconnect Binance?</h2><p>Spot Testnet · sample account</p></div></div><div class="card formcard"><p style="margin:0;color:var(--muted);line-height:1.55">This account will no longer be available in the workspace account picker. Existing journal records remain.</p><div class="form-actions"><button class="button" data-screen="accounts">Disconnect account</button><button class="button primary" data-screen="accounts">Keep account</button></div></div></section>
+      <span class="draft-note">H1 draft · product approval, country eligibility, provider terms, and final credential fields remain open.</span>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script>
+    const picker = document.getElementById('screen');
+    const add = document.getElementById('add');
+    function showScreen(id) {
+      for (const section of document.querySelectorAll('.screen')) section.hidden = section.id !== id;
+      picker.value = id;
+      add.disabled = true;
+      add.hidden = id === 'choose' || ['binance','bybit','okx','ctrader','expired','disconnect'].includes(id);
+    }
+    picker.addEventListener('change', () => showScreen(picker.value));
+    document.querySelectorAll('[data-screen]').forEach(button => button.addEventListener('click', () => showScreen(button.dataset.screen)));
+    add.addEventListener('click', () => showScreen('choose'));
+    document.getElementById('theme').addEventListener('click', event => {
+      const light = document.documentElement.dataset.theme !== 'light';
+      document.documentElement.dataset.theme = light ? 'light' : 'dark';
+      event.currentTarget.textContent = light ? 'Dark theme' : 'Light theme';
+      event.currentTarget.setAttribute('aria-label', `Switch to ${light ? 'dark' : 'light'} theme`);
+    });
+    showScreen('launch');
+  </script>
+</body>
+</html>
