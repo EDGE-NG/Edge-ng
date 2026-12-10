@@ -7,7 +7,7 @@
     <nav aria-label="Main"><ul>
       <li><a href="#what">What it is</a></li><li><a href="#how">How it works</a></li><li><a href="#why">Why Edge</a></li><li><a href="#faq">FAQ</a></li>
     </ul></nav>
-    <div class="hdr-cta"><a class="btn btn-ghost" href="/login">Sign in</a><a class="btn btn-main" href="/signup">Get started</a></div>
+    <div class="hdr-cta"><a class="btn btn-ghost" href="/login">Sign in</a><a class="btn btn-main" href="#start">Get early access</a></div>
   </div>
 </header>
 
@@ -51,7 +51,7 @@
         </h1>
         <p class="lead">Stop breaking your own rules. Check every setup against your edge before you trade.</p>
         <div class="cta-row">
-          <a class="btn btn-main" href="/signup">Get started</a>
+          <a class="btn btn-main" href="#start">Get early access</a>
           <a class="btn" href="#how">See how it works</a>
         </div>
         <p class="note">No signals. No predictions. You make every trade.</p>
@@ -146,8 +146,8 @@
     <div class="planet" aria-hidden="true"></div>
     <div class="wrap">
       <h2 id="f-h">Trade the plan you made <em>when you were calm.</em></h2>
-      <p class="sub">Create your account and turn your plan into a checklist in a few minutes.</p>
-      <a class="btn btn-main" href="/signup">Create your account</a>
+      <p class="sub">Join the early access list and be first to try Edge.</p>
+      <form class="wl" id="waitlist" action="/api/waitlist" method="post"><label class="wl-sr" for="wl-email">Email address</label><input id="wl-email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com"><input class="wl-hp" name="company" tabindex="-1" autocomplete="off" aria-hidden="true"><input type="hidden" name="source" value=""><button class="btn btn-main" type="submit">Get early access</button></form><p class="wl-status" id="wl-status" role="status" aria-live="polite"></p><p class="wl-note">We'll only email you about Edge's early access. <a href="/privacy">Privacy</a></p>
     </div>
   </section>
 </main>
@@ -157,7 +157,7 @@
     <div class="cols">
       <div><a class="brand" href="#top" style="color:var(--text)"><svg class="mark" aria-hidden="true"><use href="#edge-mark"/></svg><span>Edge</span></a><p style="max-width:20em">Define, follow and review your own trading edge.</p><ul class="social" aria-label="Edge on social media"><li><a href="https://x.com/edgeglobalx" target="_blank" rel="noopener">X</a></li><li><a href="https://www.instagram.com/edgeglobalx" target="_blank" rel="noopener">Instagram</a></li><li><a href="https://www.tiktok.com/@edgeglobalx" target="_blank" rel="noopener">TikTok</a></li></ul></div>
       <div><h5>Product</h5><ul><li><a href="#what">What it is</a></li><li><a href="#how">How it works</a></li><li><a href="#faq">FAQ</a></li></ul></div>
-      <div><h5>Account</h5><ul><li><a href="/signup">Create account</a></li><li><a href="/login">Sign in</a></li><li><a href="mailto:hello@example.com">Contact</a></li></ul></div>
+      <div><h5>Early access</h5><ul><li><a href="#start">Join the list</a></li><li><a href="/login">Sign in</a></li><li><a href="mailto:hello@example.com">Contact</a></li></ul></div>
       <div><h5>Legal</h5><ul><li><a href="/terms#risk">Risk notice</a></li><li><a href="/privacy">Privacy</a></li><li><a href="/terms">Terms</a></li></ul></div>
     </div>
     <div class="legal">© 2026 Edge. Decision support only. Not financial advice. Trading involves risk.</div>
