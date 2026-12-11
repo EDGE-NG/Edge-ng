@@ -21,6 +21,7 @@ async function Content({ searchParams }: { searchParams: Promise<SearchParams> }
   return (
     <SettingsView
       showBilling={tab === "billing"}
+      initialTab={tab === "connections" ? "connections" : "profile"}
       billingPreviewOn={isBillingPreviewEnabled()}
       billingPreview={getPreview(preview)}
       billingPeriod={period === "yearly" ? "yearly" : "monthly"}

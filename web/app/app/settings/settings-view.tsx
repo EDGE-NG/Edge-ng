@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import AppFrame from "../../_components/app-frame";
+import ConnectionsView from "./connections-view";
 import Dropdown from "../../_components/dropdown";
 import NoticeBanner from "../../_components/notice-banner";
 import BillingView from "../plans/billing-view";
@@ -17,6 +18,7 @@ import {
   IconLogout,
   IconMonitor,
   IconMoon,
+  IconPlug,
   IconShield,
   IconSmartphone,
   IconSun,
@@ -43,12 +45,13 @@ import {
   type DeviceSession,
 } from "@/lib/client-auth";
 
-type SettingsTab = "profile" | "security" | "notifications" | "billing" | "privacy";
+type SettingsTab = "profile" | "security" | "notifications" | "connections" | "billing" | "privacy";
 
 const TABS: { id: SettingsTab; label: string; icon: React.ReactNode }[] = [
   { id: "profile", label: "Profile", icon: <IconUser className="h-4 w-4" /> },
   { id: "security", label: "Security", icon: <IconShield className="h-4 w-4" /> },
   { id: "notifications", label: "Notifications", icon: <IconBell className="h-4 w-4" /> },
+  { id: "connections", label: "Connections", icon: <IconPlug className="h-4 w-4" /> },
   { id: "billing", label: "Plan and billing", icon: <IconCreditCard className="h-4 w-4" /> },
   { id: "privacy", label: "Data and privacy", icon: <IconDatabase className="h-4 w-4" /> },
 ];
@@ -76,15 +79,16 @@ const MARKETS = [
 ];
 
 export default function SettingsView({
-  showBilling, billingPreviewOn, billingPreview, billingPeriod,
+  showBilling, initialTab, billingPreviewOn, billingPreview, billingPeriod,
 }: {
   showBilling: boolean;
+  initialTab: "profile" | "connections";
   billingPreviewOn: boolean;
   billingPreview: BillingPreview;
   billingPeriod: BillingPeriod;
 }) {
   const router = useRouter();
-  const [otherTab, setOtherTab] = useState<Exclude<SettingsTab, "billing">>("profile");
+  const [otherTab, setOtherTab] = useState<Exclude<SettingsTab, "billing">>(initialTab);
   const tab = showBilling ? "billing" : otherTab;
 
   function selectTab(nextTab: SettingsTab) {
@@ -475,6 +479,7 @@ export default function SettingsView({
 
           {/* Right Tab Content */}
           <div className="min-w-0 space-y-4">
+            {tab === "connections" && <ConnectionsView />}
             {/* Tab 1: Profile (Figma 76) */}
             {tab === "profile" && (
               <>
