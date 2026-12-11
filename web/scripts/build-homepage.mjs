@@ -103,6 +103,17 @@ const EXTRA_CSS = `
   .landing-page .hdr-cta .btn-main{padding:0 4px 0 10px;font-size:.82rem;gap:6px}
   .landing-page .hdr-cta .btn-main::after{width:24px;height:24px;font-size:.8rem}
 }
+/* waitlist form in the finale */
+.landing-page .wl{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;max-width:520px;margin:0 auto}
+.landing-page .wl input[type=email]{flex:1 1 240px;min-height:46px;padding:0 20px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--text);font:inherit;font-size:.98rem}
+.landing-page .wl input[type=email]::placeholder{color:var(--muted)}
+.landing-page .wl input[type=email]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.landing-page .wl button[disabled]{opacity:.6;cursor:progress;transform:none}
+.landing-page .wl-sr,.landing-page .wl-hp{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;padding:0}
+.landing-page .wl-status{min-height:1.5em;margin:16px auto 0;max-width:30em}
+.landing-page .wl-status[data-state=ok]{color:var(--soft)}
+.landing-page .wl-note{margin:6px auto 0;font-size:.85rem;color:var(--muted)}
+.landing-page .wl-note a{color:inherit}
 /* the app's global .card adds an accent hairline; the landing cards have none */
 .landing-page .card::before{display:none}
 `;
@@ -127,35 +138,32 @@ function rewrite(label, from, to, count = 1) {
   body = body.split(from).join(to);
 }
 
-// Header CTA -> Sign in + Get started
+// Header CTA -> Sign in + Get early access. Sign-up is closed while Edge
+// runs a waitlist; the hero and finale keep the design's early-access copy.
 rewrite(
   "header CTA",
   `<a class="btn btn-main" href="#start">Get early access</a>\n  </div>\n</header>`,
-  `<div class="hdr-cta"><a class="btn btn-ghost" href="/login">Sign in</a><a class="btn btn-main" href="/signup">Get started</a></div>\n  </div>\n</header>`
+  `<div class="hdr-cta"><a class="btn btn-ghost" href="/login">Sign in</a><a class="btn btn-main" href="#start">Get early access</a></div>\n  </div>\n</header>`
 );
-// Hero CTA -> sign up
-rewrite(
-  "hero CTA",
-  `<a class="btn btn-main" href="#start">Get early access</a>`,
-  `<a class="btn btn-main" href="/signup">Get started</a>`
-);
-// Finale -> sign up
-rewrite(
-  "finale sub",
-  `<p class="sub">Join the early access list and be first to try Edge.</p>`,
-  `<p class="sub">Create your account and turn your plan into a checklist in a few minutes.</p>`
-);
+// Finale CTA -> waitlist form (app/api/waitlist, behaviour in app/home-script.tsx)
 rewrite(
   "finale CTA",
   `<a class="btn btn-main" href="mailto:hello@example.com?subject=Early%20access">Get early access</a>`,
-  `<a class="btn btn-main" href="/signup">Create your account</a>`
+  `<form class="wl" id="waitlist" action="/api/waitlist" method="post">` +
+    `<label class="wl-sr" for="wl-email">Email address</label>` +
+    `<input id="wl-email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com">` +
+    `<input class="wl-hp" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">` +
+    `<input type="hidden" name="source" value="">` +
+    `<button class="btn btn-main" type="submit">Get early access</button>` +
+    `</form>` +
+    `<p class="wl-status" id="wl-status" role="status" aria-live="polite"></p>` +
+    `<p class="wl-note">We'll only email you about Edge's early access. <a href="/privacy">Privacy</a></p>`
 );
 // Footer column
-rewrite("footer heading", `<h5>Early access</h5>`, `<h5>Account</h5>`);
 rewrite(
   "footer links",
   `<li><a href="#start">Join the list</a></li>`,
-  `<li><a href="/signup">Create account</a></li><li><a href="/login">Sign in</a></li>`
+  `<li><a href="#start">Join the list</a></li><li><a href="/login">Sign in</a></li>`
 );
 
 fs.writeFileSync(path.join(root, "app", "homepage.body.html"), body);
