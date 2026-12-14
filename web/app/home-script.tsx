@@ -82,7 +82,61 @@ export default function HomeScript() {
       start();
     }
 
+    /* finale: early-access waitlist form (POST /api/waitlist) */
+    const form = document.getElementById("waitlist") as HTMLFormElement | null;
+    const status = document.getElementById("wl-status");
+    const say = (ok: boolean, text: string) => {
+      if (!status) return;
+      // icon + text, never colour alone
+      status.textContent = `${ok ? "✓" : "✕"} ${text}`;
+      status.setAttribute("data-state", ok ? "ok" : "error");
+    };
+    // where the visitor came from: edge.ng/?ref=x (or ?utm_source=tiktok)
+    const params = new URLSearchParams(location.search);
+    const source = params.get("ref") || params.get("utm_source") || "";
+    // after a no-JavaScript form post the server sends ?waitlist=<result>
+    const after: Record<string, [boolean, string]> = {
+      joined: [true, "You're on the list. We'll email you when early access opens."],
+      invalid: [false, "Enter a valid email address."],
+      busy: [false, "Too many tries. Try again in an hour."],
+      error: [false, "We couldn't add you just now. Try again in a few minutes."],
+    };
+    const result = after[params.get("waitlist") ?? ""];
+    if (result) say(...result);
+
+    const onSubmit = async (e: SubmitEvent) => {
+      e.preventDefault();
+      if (!form) return;
+      const data = new FormData(form);
+      const button = form.querySelector("button");
+      if (button) button.disabled = true;
+      try {
+        const res = await fetch("/api/waitlist", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: data.get("email"),
+            company: data.get("company"),
+            source,
+          }),
+        });
+        const reply = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
+        if (res.ok) {
+          say(true, reply.message ?? after.joined[1]);
+          form.reset();
+        } else {
+          say(false, reply.error ?? after.error[1]);
+        }
+      } catch {
+        say(false, "No connection. Check your internet and try again.");
+      } finally {
+        if (button) button.disabled = false;
+      }
+    };
+    if (form) form.addEventListener("submit", onSubmit);
+
     return () => {
+      if (form) form.removeEventListener("submit", onSubmit);
       if (timer) clearInterval(timer);
       timeouts.forEach(clearTimeout);
       if (hero) hero.removeEventListener("pointermove", onMove);
