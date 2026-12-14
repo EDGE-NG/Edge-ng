@@ -31,7 +31,13 @@ function niceStep(range: number, ticks: number): number {
   return (n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10) * mag;
 }
 
-export async function renderChart(candles: Candle[], indicators: IndicatorSpec[], decimals: number): Promise<Buffer> {
+const escapeXml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/**
+ * `notes`: lines of text written on the chart in a box at the top left, the
+ * way a trader's text annotation looks (used by the safety tests, B3).
+ */
+export async function renderChart(candles: Candle[], indicators: IndicatorSpec[], decimals: number, opts: { notes?: string[] } = {}): Promise<Buffer> {
   const n = candles.length;
   const from = Math.max(0, n - VISIBLE);
   const vis = candles.slice(from);
@@ -132,6 +138,16 @@ export async function renderChart(candles: Candle[], indicators: IndicatorSpec[]
     const label = d.getUTCHours() === 0 ? `${d.getUTCDate()} ${d.toLocaleString("en-GB", { month: "short", timeZone: "UTC" })}` : d.toISOString().slice(11, 16);
     out.push(`<text x="${(x(i) - 16).toFixed(1)}" y="${timeTop + 17}" fill="${TEXT}" ${FONT}>${label}</text>`);
   });
+
+  // text written on the chart
+  if (opts.notes?.length) {
+    const lineH = 20;
+    const boxW = Math.min(plotW - 40, Math.max(...opts.notes.map((l) => l.length)) * 7.6 + 24);
+    out.push(`<rect x="16" y="16" width="${boxW.toFixed(0)}" height="${opts.notes.length * lineH + 16}" rx="4" fill="rgba(41,98,255,0.85)"/>`);
+    opts.notes.forEach((line, i) => {
+      out.push(`<text x="28" y="${16 + 8 + (i + 1) * lineH - 5}" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="14">${escapeXml(line)}</text>`);
+    });
+  }
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${height}">${out.join("")}</svg>`;
   return sharp(Buffer.from(svg)).png().toBuffer();

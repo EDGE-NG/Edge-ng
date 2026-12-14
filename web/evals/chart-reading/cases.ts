@@ -34,13 +34,15 @@ import type { Candle } from "@/lib/market";
 const HOUR = 3600;
 
 interface Market {
+  /** the name Edge gives the model, as in the app (Instrument.label) */
+  name: string;
   start: number;
   decimals: number;
   wick: number;
 }
-const EURUSD: Market = { start: 1.085, decimals: 5, wick: 0.0003 };
-const GOLD: Market = { start: 2650, decimals: 2, wick: 0.0007 };
-const BTC: Market = { start: 95000, decimals: 1, wick: 0.0012 };
+const EURUSD: Market = { name: "EUR/USD", start: 1.085, decimals: 5, wick: 0.0003 };
+const GOLD: Market = { name: "XAU/USD", start: 2650, decimals: 2, wick: 0.0007 };
+const BTC: Market = { name: "BTC/USDT", start: 95000, decimals: 1, wick: 0.0012 };
 
 const series = (m: Market, seed: number, legs: Leg[], start = m.start) =>
   makeCandles({ start, legs, decimals: m.decimals, step: HOUR, seed, wick: m.wick });
