@@ -94,8 +94,10 @@ function wrap(conn: postgres.Sql | postgres.TransactionSql): Db {
     async run(text, ...params) {
       return (await exec(text, params)).count;
     },
-    tx(fn) {
-      return (conn as postgres.Sql).begin((t) => fn(wrap(t))) as Promise<never>;
+    async tx(fn) {
+      // postgres 4.2 types begin() as a Leasing (a Promise with cancel/signal)
+      // of the callback's unwrapped result; await it and hand back the result
+      return (await (conn as postgres.Sql).begin((t) => fn(wrap(t)))) as never;
     },
   };
 }
