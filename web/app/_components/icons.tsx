@@ -106,6 +106,11 @@ export const IconLock = ({ className = "h-3 w-3" }: P) => (
     <path d="M8 11V8a4 4 0 0 1 8 0v3" />
   </svg>
 );
+export const IconPlug = ({ className = "h-4 w-4" }: P) => (
+  <svg {...base} className={className}>
+    <path d="M8 3v6M16 3v6M6 9h12v4a6 6 0 0 1-12 0V9ZM12 19v3" />
+  </svg>
+);
 export const IconCheck = ({ className = "h-4 w-4" }: P) => (
   <svg {...base} strokeWidth={2.2} className={className}>
     <path d="m5 12.5 4.5 4.5L19 7.5" />
