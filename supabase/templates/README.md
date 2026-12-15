@@ -15,6 +15,21 @@ Local Supabase uses these files automatically (`supabase/config.toml`, `[auth.em
 
 **To update the live project:** Supabase → **Authentication** → **Emails** → **Templates** → pick the template → set the **Subject** → replace the **Body** with the whole file → **Save**.
 
+## Security emails
+
+Sent automatically after an account change. Settings → Notifications shows them as "Security alerts", which a trader can't turn off. Supabase has them **off by default**, so each one must be switched on in the live project. `[auth.email.notification.*]` in `config.toml` does it locally.
+
+| Supabase security email | Subject | File | Sent to |
+|---|---|---|---|
+| Password changed | Your Edge password was changed | `password_changed_notification.html` | the account email |
+| Email address changed | Your Edge email address was changed | `email_changed_notification.html` | the **old** address |
+| Multi-factor authentication method added | An authenticator was added to your Edge account | `mfa_factor_enrolled_notification.html` | the account email |
+| Multi-factor authentication method removed | An authenticator was removed from your Edge account | `mfa_factor_unenrolled_notification.html` | the account email |
+
+**To set them up on the live project:** Supabase → **Authentication** → **Emails** → the security emails list → open each one → switch it **on** → set the **Subject** → replace the **Body** with the whole file → **Save**.
+
+Their placeholders: `{{ .Email }}` (the account's current email; for "Email address changed", the new address), `{{ .OldEmail }}` (only in "Email address changed"), `{{ .SiteURL }}`. No links in them expire, so they work whenever the email is opened.
+
 Notes for editing:
 - Email apps ignore most modern CSS, so keep the table layout and inline styles.
 - Write special characters as HTML entities (`&#183;` for ·), or some mail systems garble them.
