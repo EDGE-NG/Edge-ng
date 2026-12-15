@@ -11,7 +11,7 @@ import NoticeBanner from "../../_components/notice-banner";
  * Denied / Needs evidence.
  */
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import AppFrame from "../../_components/app-frame";
 import Dropdown from "../../_components/dropdown";
 import { IconCandles } from "../../_components/icons";
@@ -39,7 +39,7 @@ function ticketBody(d: TicketDraft | null) {
   return { ticket, pending: d ? d.orderType !== "market" : false };
 }
 
-export default function Workspace() {
+export default function Workspace({ previewAction }: { previewAction?: ReactNode }) {
   const [boot, setBoot] = useState<{ checklists: Array<{ edgeId: string; name: string; versionNumber: number }>; instruments: Instrument[] } | null>(null);
   const [view, setView] = useState<View | null>(null);
   const [edgeId, setEdgeId] = useState("");
@@ -289,7 +289,7 @@ export default function Workspace() {
   const filtered = instruments.filter((i) => i.assetClass === assetClass);
 
   return (
-    <AppFrame active="workspace" title="Trade workspace">
+    <AppFrame active="workspace" title="Trade workspace" actions={previewAction}>
       <div
         className="mx-auto w-full max-w-[1400px] px-4 py-5 sm:px-6"
         onPointerDown={() => {
