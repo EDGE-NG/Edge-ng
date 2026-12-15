@@ -79,10 +79,11 @@ const MARKETS = [
 ];
 
 export default function SettingsView({
-  showBilling, initialTab, billingPreviewOn, billingPreview, billingPeriod,
+  showBilling, initialTab, connectionsPreviewOn, billingPreviewOn, billingPreview, billingPeriod,
 }: {
   showBilling: boolean;
   initialTab: "profile" | "connections";
+  connectionsPreviewOn: boolean;
   billingPreviewOn: boolean;
   billingPreview: BillingPreview;
   billingPeriod: BillingPeriod;
@@ -456,7 +457,7 @@ export default function SettingsView({
             aria-label="Settings sections"
             className="flex flex-wrap gap-1 pb-2 lg:flex-col lg:pb-0"
           >
-            {TABS.map((t) => {
+            {TABS.filter((t) => t.id !== "connections" || connectionsPreviewOn).map((t) => {
               const active = tab === t.id;
               return (
                 <button
@@ -479,7 +480,7 @@ export default function SettingsView({
 
           {/* Right Tab Content */}
           <div className="min-w-0 space-y-4">
-            {tab === "connections" && <ConnectionsView />}
+            {connectionsPreviewOn && tab === "connections" && <ConnectionsView />}
             {/* Tab 1: Profile (Figma 76) */}
             {tab === "profile" && (
               <>
