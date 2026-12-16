@@ -18,9 +18,12 @@ export default function Page({ searchParams }: { searchParams: Promise<SearchPar
 
 async function Content({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const { tab, preview, period } = await searchParams;
+  const connectionsPreviewOn = process.env.CONNECTIONS_PREVIEW === "1";
   return (
     <SettingsView
       showBilling={tab === "billing"}
+      initialTab={connectionsPreviewOn && tab === "connections" ? "connections" : "profile"}
+      connectionsPreviewOn={connectionsPreviewOn}
       billingPreviewOn={isBillingPreviewEnabled()}
       billingPreview={getPreview(preview)}
       billingPeriod={period === "yearly" ? "yearly" : "monthly"}
