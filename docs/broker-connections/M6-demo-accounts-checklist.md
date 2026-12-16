@@ -9,6 +9,8 @@
 
 **No keys, secrets or passwords go in the repo.** This file holds only account names, platforms, environments and where the keys live. The keys themselves go in the team password manager. Sheyi copies the ones he needs into `api/.env` on the server, never into a commit.
 
+**Never put a key, secret or passphrase in a chat message, an email or a pull request.** Chat keeps the text forever, it can be forwarded, and a leaked key is hard to take back. Share the password-manager entry with Sheyi instead. He opens the entry and copies the key himself.
+
 Never name a file like `.env`, `keys.txt` or `accounts.csv` in the repo. The CI safety check blocks secrets and `.env` files.
 
 ## How to record an account
@@ -100,12 +102,18 @@ Fill this in as the accounts are made. The key column holds a label only, for ex
 
 ## What Sheyi needs
 
-When an account is ready, send Sheyi, in a private message and never in the repo:
+When an account is ready, do two things.
+
+**1. Share the password-manager entry with Sheyi.** Do not paste the key, secret or passphrase into a chat message, an email or a pull request. Put each key in its own entry, named like `binance-spot-testnet`, and share that entry with him. He opens the entry and copies the value himself.
+
+**2. Send Sheyi a message with the facts that are not secret:**
 
 - The platform and environment.
-- The API key, secret and passphrase (OKX only).
+- The password-manager entry name (not the value).
 - The server name, for TradeLocker.
 - Any IP rule, such as "the key is bound to this address".
+
+If a key leaks, delete it on the platform and make a new one. Do not send the new key in chat.
 
 Then tell Daniel so he can write the matching step in the test plan (D9).
 
