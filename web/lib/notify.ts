@@ -6,7 +6,8 @@
  * Both channels are optional. Without their settings they report themselves
  * as not configured and the alert is still kept in the app.
  */
-import webpush from "web-push";
+// web-push 4 is an ES module with named exports only (no default export)
+import * as webpush from "web-push";
 import { db, json, now } from "./db";
 import { adminClient } from "./supabase";
 

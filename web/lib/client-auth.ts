@@ -1,5 +1,6 @@
 "use client";
 
+import { messages } from "@/lib/messages";
 import { toast } from "../app/_components/toaster";
 
 let isRedirecting = false;
@@ -39,7 +40,7 @@ export async function signOut(
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
   } catch (err) {
     console.error("Sign out failed", err);
-    toast.error("Couldn't sign you out. Check your connection and try again.");
+    toast.error("We could not sign you out. Check your connection and try again.");
     return false;
   }
   clearCachedProfile();
@@ -67,7 +68,7 @@ export async function signOutOtherDevices(): Promise<boolean> {
     return true;
   } catch (err) {
     console.error("Sign out other devices failed", err);
-    toast.error("Couldn't sign out of other devices. Check your connection and try again.");
+    toast.error("We could not sign out other devices. Check your connection and try again.");
     return false;
   }
 }
@@ -117,11 +118,11 @@ export async function revokeDeviceSession(sessionId: string): Promise<boolean> {
       const data = await res.json().catch(() => ({}));
       throw new Error(data?.error || `HTTP ${res.status}`);
     }
-    toast.success("Device signed out successfully.");
+    toast.success("Device signed out.");
     return true;
   } catch (err) {
     console.error("Failed to revoke session:", err);
-    toast.error("Couldn't sign out that device. Try again.");
+    toast.error("We could not sign out that device. Try again.");
     return false;
   }
 }
@@ -133,7 +134,7 @@ export async function revokeDeviceSession(sessionId: string): Promise<boolean> {
  * 2. Redirects to /login preserving the current URL in `?from=...`.
  * 3. Prevents duplicate toasts or multiple redirect timers.
  */
-export function handleSessionExpired(message = "Your session has expired. Redirecting to sign in...") {
+export function handleSessionExpired(message = messages.sessionExpired) {
   if (typeof window === "undefined" || isRedirecting) return;
   isRedirecting = true;
   clearCachedProfile();

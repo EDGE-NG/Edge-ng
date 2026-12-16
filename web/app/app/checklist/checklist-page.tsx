@@ -1,5 +1,7 @@
 "use client";
 
+import NoticeBanner from "../../_components/notice-banner";
+
 /**
  * Checklist page (Task D1, Figma 41 and 42; PRD 4.1, 4.2, PR-CL-3).
  *
@@ -131,11 +133,7 @@ export default function ChecklistPage() {
     >
       <div className="mx-auto w-full max-w-[1100px] px-4 py-8 sm:px-6">
         <p className="mb-6 text-sm text-muted">The rules Edge checks every trade against.</p>
-        {error && (
-          <p role="alert" className="mb-4 text-sm text-fail">
-            {error}
-          </p>
-        )}
+        {error && <NoticeBanner tone="error" className="mb-4">{error}</NoticeBanner>}
         {!lists ? (
           !error && <p className="text-sm text-muted">Loading your checklist…</p>
         ) : !list ? (

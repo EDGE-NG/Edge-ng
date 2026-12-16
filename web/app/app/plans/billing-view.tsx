@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import NoticeBanner from "../../_components/notice-banner";
+import { monthlyChecksUsed } from "@/lib/messages";
 import { CancelPlanDialog, UpdateCardDialog } from "./billing-dialogs";
 import { BillingDialog, BillingIcon, BillingStatus } from "./billing-ui";
 import {
@@ -37,6 +39,8 @@ export default function BillingView({ preview, period }: { preview: BillingPrevi
   const plan = PLANS[activePlan === "team" ? 2 : 1];
   const team = activePlan === "team";
   const nearLimit = preview === "near-limit";
+  const checks = nearLimit ? 189 : 142;
+  const checkLimit = team ? 1000 : 200;
   const failed = preview === "payment-failed";
   const empty = preview === "empty";
   const cancelled = preview === "cancelled" || preview === "cancelled-team";
@@ -47,16 +51,23 @@ export default function BillingView({ preview, period }: { preview: BillingPrevi
   return (
     <div className="edge-billing-theme edge-billing-billing">
       {nearLimit && (
-        <div className="edge-billing-banner">
-          <p className="edge-billing-with-icon"><BillingIcon name="warning" />You have used 189 of 200 trade checks this month. Checks pause at 200 until the usage resets.</p>
-          <Link className="edge-billing-text-button" href={plansHref}>See plans</Link>
-        </div>
+        <NoticeBanner tone="warning" action={<Link href={plansHref}>See plans</Link>}>
+          {monthlyChecksUsed(checks, checkLimit)}
+        </NoticeBanner>
       )}
       {failed && (
-        <div className="edge-billing-banner edge-billing-negative">
-          <p className="edge-billing-with-icon"><BillingIcon name="failure" />Your payment did not go through. Update your card to keep Pro.</p>
-          <button type="button" className="edge-billing-text-button" onClick={openCard}>Update card</button>
-        </div>
+        <NoticeBanner tone="error" action={<button type="button" onClick={openCard}>Update card</button>}>
+          Your payment did not go through. Update your card to keep Pro.
+        </NoticeBanner>
+      )}
+      {((preview === "plan-changed" && showNotice) || cancelled) && (
+        <NoticeBanner
+          tone="success"
+          action={cancelled ? undefined : <button type="button" onClick={() => setDialog("invoice")}>View invoice</button>}
+          onDismiss={cancelled ? undefined : () => setShowNotice(false)}
+        >
+          {cancelled ? `Cancellation preview. ${plan.name} access continues until the end of the billing period.` : "Your preview is now on Team."}
+        </NoticeBanner>
       )}
 
       <section className="edge-billing-card edge-billing-card-row" aria-label="Current plan">
@@ -78,7 +89,7 @@ export default function BillingView({ preview, period }: { preview: BillingPrevi
         <h3 id="billing-usage">Usage this month</h3>
         <p className="edge-billing-small">Usage resets monthly.</p>
         <div className="edge-billing-meters">
-          <UsageMeter label="Trade checks" value={nearLimit ? 189 : 142} maximum={team ? 1000 : 200} />
+          <UsageMeter label="Trade checks" value={checks} maximum={checkLimit} />
           <UsageMeter label="Checklists" value={3} maximum={team ? undefined : 10} />
           <UsageMeter label="Voice minutes" value={38} maximum={team ? 300 : 120} />
         </div>
@@ -126,15 +137,6 @@ export default function BillingView({ preview, period }: { preview: BillingPrevi
           </ul>
         )}
       </section>
-
-      {((preview === "plan-changed" && showNotice) || cancelled) && (
-        <div className="edge-billing-notice" role="status">
-          <BillingIcon name="success" />
-          <span>{cancelled ? `Cancellation preview. ${plan.name} access continues until the end of the billing period.` : "Your preview is now on Team."}</span>
-          {!cancelled && <button type="button" className="edge-billing-text-button" onClick={() => setDialog("invoice")}>View invoice</button>}
-          {!cancelled && <button type="button" className="edge-billing-icon-button" aria-label="Dismiss notice" onClick={() => setShowNotice(false)}><BillingIcon name="close" /></button>}
-        </div>
-      )}
 
       <details className="edge-billing-preview-note">
         <summary>Billing preview · Sample data</summary>

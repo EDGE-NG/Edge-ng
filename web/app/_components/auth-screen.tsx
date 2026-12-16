@@ -4,6 +4,8 @@
  * Sign in / Sign up (PRD F1). Continues the homepage's emerald hero scene.
  * On success the trader lands on a new, empty chat (PR-CH-1).
  */
+import { messages } from "@/lib/messages";
+import NoticeBanner from "./notice-banner";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -98,7 +100,7 @@ export default function AuthScreen({ mode }: { mode: Mode }) {
       }
       // Email confirmation is on: Supabase sent a 6-digit code (Task M1, Figma 2, PRD F1).
       // signing in within the 14 days cancels a scheduled account deletion (PRD F13)
-      if (d.deletionCancelled) toast.success("Welcome back. Your account deletion was cancelled.");
+      if (d.deletionCancelled) toast.success(messages.deletionCancelled);
       let destination = "/checklist";
       try {
         const search = new URLSearchParams(window.location.search);
@@ -311,20 +313,11 @@ export default function AuthScreen({ mode }: { mode: Mode }) {
               </label>
             )}
 
-            {notice && (
-              <p role="status" className="rounded-xl border border-pass/40 bg-pass-bg px-3.5 py-2.5 text-sm text-pass">
-                ✓ {notice}
-              </p>
-            )}
+            {notice && <NoticeBanner tone="success">{notice}</NoticeBanner>}
             {shownError && (
-              <p role="alert" className="rounded-xl border border-fail/40 bg-err-bg px-3.5 py-2.5 text-sm text-fail">
-                {shownError}{" "}
-                {exists && (
-                  <Link href="/login" className="underline">
-                    Sign in
-                  </Link>
-                )}
-              </p>
+              <NoticeBanner tone="error" action={exists && <Link href="/login">Sign in</Link>}>
+                {shownError}
+              </NoticeBanner>
             )}
 
             <button

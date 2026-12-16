@@ -76,7 +76,7 @@ html[data-theme="light"] .system-page {
   text-align: center;
 }
 
-.system-page-card h1 {
+.system-page-title {
   font-size: 26px;
   font-weight: 600;
   letter-spacing: normal;
@@ -114,6 +114,38 @@ html[data-theme="light"] .system-page .system-icon-dark {
 
 html[data-theme="light"] .system-page .system-icon-light {
   display: block;
+}
+
+.system-page-offline-icon {
+  border-color: var(--system-outline);
+  background: var(--system-raised);
+}
+
+.system-page-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--system-muted);
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.system-page-status img {
+  flex: none;
+}
+
+.system-offline-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--color-bg);
+  overscroll-behavior: contain;
 }
 
 .system-page-reference-group {
@@ -161,6 +193,15 @@ html[data-theme="light"] .system-page .system-icon-light {
   justify-content: center;
   gap: 12px;
   padding-top: 8px;
+}
+
+.system-page-actions-wide {
+  width: 100%;
+  padding-top: 0;
+}
+
+.system-page-actions-wide .system-page-button {
+  width: 100%;
 }
 
 .system-page .system-page-button {

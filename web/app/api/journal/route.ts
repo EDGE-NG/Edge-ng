@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
 import { db, json } from "@/lib/db";
+import { overriddenRules } from "@/lib/journal-stats";
 import { toTradeView } from "@/lib/outcome";
 import { watchTrades } from "@/lib/trade-watch";
 
@@ -110,7 +111,8 @@ export async function GET() {
     override: r.override_id
       ? {
           id: r.override_id,
-          rulesOverridden: json(r.rules_overridden, []),
+          // stored as { failing, missing, ticket }; the journal shows a list of rules
+          rulesOverridden: overriddenRules(json(r.rules_overridden, [])),
           reasonCode: r.reason_code,
           reasonText: r.reason_text,
         }

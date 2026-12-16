@@ -69,6 +69,12 @@ For keyed market data (Twelve Data), shared by every server (`web/lib/market-cac
 
 **Apply it before deploying the web code that uses it**; until then, candles are fetched directly as before.
 
+## What `0009_waitlist.sql` adds
+
+`waitlist`: early-access emails from the landing page form (#97), one row per lower-cased address, plus where the visitor came from (`source`, e.g. `x`, `instagram`, `tiktok`) and when. Visitors aren't signed in, so rows have no user id. Server only (row-level security on, no policies, no grants to `anon` or `authenticated`). **Apply it before deploying the web code that uses it**; until then every sign-up shows "We couldn't add you just now".
+
+To read the list: Supabase → **SQL Editor**, e.g. `select source, count(*) from waitlist group by source;`.
+
 ## How to apply
 
 1. Supabase dashboard → **SQL Editor** → **New query**.
@@ -76,3 +82,10 @@ For keyed market data (Twelve Data), shared by every server (`web/lib/market-cac
 3. Check **Table Editor**: the new tables appear under `public`. Check **Storage**: buckets `evidence` and `frames`.
 
 Apply each migration **once**, after its pull request is merged.
+
+## Live Auth settings (set by hand, not by a migration)
+
+The live project ignores `supabase/config.toml`, so these must be set in the dashboard to match it. Check them after any change to `config.toml` or a new Supabase project:
+
+- **Two-step login (TOTP): on.** Authentication → **Multi-Factor** → **TOTP**, enroll and verify both enabled (`[auth.mfa.totp]` in `config.toml`). Two-step setup (#35) uses only Supabase MFA, so with TOTP off it shows "Two-step login is currently unavailable" on the live site while working locally.
+- The email code settings (OTP length, expiry, secure email change) are listed in `supabase/templates/README.md`.

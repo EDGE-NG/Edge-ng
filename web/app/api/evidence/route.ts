@@ -22,6 +22,11 @@ import {
   toImage,
 } from "@/lib/evidence";
 
+// Reading an image (every provider attempt and retry) shares one deadline,
+// IMAGE_READ_DEADLINE_MS (100 s, lib/evidence.ts), which stays under this
+// limit, so a slow read ends in our own error below, not a raw 504.
+export const maxDuration = 120;
+
 /**
  * GET -> the trader's approved checklists with each rule's evidence:
  * images, coverage, and whether the rule can be enforced at the gate

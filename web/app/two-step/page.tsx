@@ -1,5 +1,7 @@
 "use client";
 
+import NoticeBanner from "../_components/notice-banner";
+
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useId, useState } from "react";
@@ -179,9 +181,7 @@ function TwoStepContent() {
         </Link>
         <section className="w-full max-w-[460px] rounded-2xl border border-line bg-surface p-7 sm:p-9 shadow-sm">
           <h1 className="text-xl font-bold tracking-tight text-ink">Two-step login setup</h1>
-          <p role="alert" className="mt-3 rounded-xl border border-fail/40 bg-err-bg px-3.5 py-2.5 text-sm text-fail">
-            {setupError}
-          </p>
+          <NoticeBanner tone="error" className="mt-3">{setupError}</NoticeBanner>
           <div className="mt-5 flex justify-end gap-3">
             <Link
               href="/checklist"
@@ -220,12 +220,9 @@ function TwoStepContent() {
             Set up two-step login
           </h1>
           {backupUsed && (
-            <p
-              role="status"
-              className="mt-3 rounded-xl border border-accent/40 bg-pass-bg px-3.5 py-2.5 text-xs leading-relaxed text-ink"
-            >
-              You used a backup code, so your authenticator was removed. Set up two-step login again to keep your account safe.
-            </p>
+            <NoticeBanner tone="warning" className="mt-3">
+              Using a backup code removed your authenticator. Set up two-step login again.
+            </NoticeBanner>
           )}
           <p className="mt-2 text-sm leading-relaxed text-muted">
             Every Edge account needs it. It protects your account and any broker you connect later.
@@ -285,15 +282,7 @@ function TwoStepContent() {
               className="mt-2 h-12 w-full rounded-xl border border-line bg-surface px-4 text-base font-medium text-ink shadow-xs outline-none transition placeholder:text-muted/60 focus:border-accent focus:ring-2 focus:ring-accent/20"
             />
 
-            {error && (
-              <p
-                id={errorId}
-                role="alert"
-                className="mt-3 rounded-xl border border-fail/40 bg-err-bg px-3.5 py-2.5 text-sm text-fail"
-              >
-                {error}
-              </p>
-            )}
+            {error && <NoticeBanner id={errorId} tone="error" className="mt-3">{error}</NoticeBanner>}
 
             <button
               type="submit"

@@ -14,6 +14,8 @@
  * confirm or correct). Nothing is used at the gate until the trader confirms
  * the reading (PR-EV-3).
  */
+import { messages } from "@/lib/messages";
+import NoticeBanner from "../../../_components/notice-banner";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import AppFrame from "../../../_components/app-frame";
@@ -107,11 +109,7 @@ export default function RuleDetail() {
         <Link href={back} className="text-sm text-muted hover:text-ink">
           ← Back to the checklist
         </Link>
-        {error && (
-          <p role="alert" className="mt-4 text-sm text-fail">
-            {error}
-          </p>
-        )}
+        {error && <NoticeBanner tone="error" className="mt-4">{error}</NoticeBanner>}
         {!rule || !list ? (
           !error && <p className="mt-6 text-sm text-muted">Loading the rule…</p>
         ) : (
@@ -241,12 +239,15 @@ function ExampleCard({ ex, onChanged }: { ex: Example; onChanged: () => Promise<
         body: JSON.stringify(corrected ? { action: "confirm", text: corrected } : { action: "confirm" }),
       });
       if (res.status === 401) return handleSessionExpired();
-      if (!res.ok) throw new Error();
+      if (!res.ok) {
+        toast.error(messages.saveRejected);
+        return;
+      }
       await onChanged();
       stopEditing();
       toast.success(corrected ? "Reading corrected and confirmed." : "Reading confirmed.");
     } catch {
-      toast.error("We could not save that. Try again.");
+      toast.error(messages.saveFailed);
     } finally {
       setBusy(false);
     }

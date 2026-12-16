@@ -1,5 +1,7 @@
 "use client";
 
+import NoticeBanner from "../_components/notice-banner";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -121,12 +123,7 @@ export default function ResetPasswordPage() {
             </div>
           ) : !isAuthenticated && !success ? (
             <div className="mt-7 space-y-5">
-              <div className="rounded-xl border border-fail/40 bg-err-bg p-4 text-sm text-fail">
-                <p className="font-semibold">Invalid or expired link</p>
-                <p className="mt-1 text-ink/80 leading-relaxed">
-                  This password reset link is invalid or has expired. Please request a new link to reset your password.
-                </p>
-              </div>
+              <NoticeBanner tone="error">This password reset link is invalid or has expired.</NoticeBanner>
 
               <Link
                 href="/forgot-password"
@@ -137,12 +134,7 @@ export default function ResetPasswordPage() {
             </div>
           ) : success ? (
             <div className="mt-7 space-y-4">
-              <div className="rounded-xl border border-pass/40 bg-pass-bg p-4 text-sm text-pass">
-                <p className="font-semibold">✓ Password updated</p>
-                <p className="mt-1 text-ink/85 leading-relaxed">
-                  Your password has been changed successfully. Redirecting you to your workspace…
-                </p>
-              </div>
+              <NoticeBanner tone="success">Password updated. Opening your workspace.</NoticeBanner>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="mt-7 space-y-4" noValidate>
@@ -198,11 +190,7 @@ export default function ResetPasswordPage() {
                 />
               </div>
 
-              {error && (
-                <p role="alert" className="rounded-xl border border-fail/40 bg-err-bg px-3.5 py-2.5 text-sm text-fail">
-                  {error}
-                </p>
-              )}
+              {error && <NoticeBanner tone="error">{error}</NoticeBanner>}
 
               <button
                 type="submit"

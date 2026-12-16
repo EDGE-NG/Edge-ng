@@ -273,13 +273,15 @@ export async function processFrame(
   // downscale the live frame once for all rule checks (REQ-LLM-9); the stored
   // original above is kept for the audit snapshot
   const modelImage = args.image ? await prepareForModel(args.image, "image/png") : null;
+  // the newest candle is still open until its period ends (dataAgeSeconds counts from that end)
+  const lastForming = dataAgeSeconds(candles, args.timeframe) === 0;
   const checks = await Promise.all(
     targets.map((rule) =>
       checkChartRule({
         userId: s.user_id,
         edgeId: s.edge_id,
         rule,
-        frame: { id: frameId, timeframe: args.timeframe, image: modelImage, candles, indicators, decimals: inst.decimals },
+        frame: { id: frameId, timeframe: args.timeframe, image: modelImage, candles, indicators, decimals: inst.decimals, market: inst.label, lastForming },
         ticket: args.ticket ?? null,
       })
     )

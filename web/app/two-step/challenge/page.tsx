@@ -1,5 +1,7 @@
 "use client";
 
+import NoticeBanner from "../../_components/notice-banner";
+
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useId, useRef, useState } from "react";
@@ -185,15 +187,7 @@ function TwoStepChallengeContent() {
             : "Enter one of the 8-character backup codes you saved when you set up two-step login."}
         </p>
 
-        {error && (
-          <p
-            id={errorId}
-            role="alert"
-            className="mt-4 rounded-xl border border-fail/40 bg-err-bg px-3.5 py-2.5 text-sm text-fail"
-          >
-            {error}
-          </p>
-        )}
+        {error && <NoticeBanner tone="error" id={errorId} className="mt-4">{error}</NoticeBanner>}
 
         <form
           onSubmit={(e) => {

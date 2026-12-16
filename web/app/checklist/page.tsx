@@ -1,5 +1,7 @@
 "use client";
 
+import NoticeBanner from "../_components/notice-banner";
+
 /**
  * Checklist: the first screen after sign-in (PRD 4.1, F2).
  *
@@ -215,7 +217,7 @@ export default function ChecklistPage() {
       }
       void refreshChats();
     } catch {
-      setError("You seem to be offline. Your message wasn't sent.");
+      setError("We could not send your message. Check your connection and try again.");
       if (!retry) composer.current?.setText(text);
     } finally {
       setPending([]);
@@ -418,7 +420,7 @@ export default function ChecklistPage() {
                 autoFocus
                 placeholder="e.g. I only buy when the 4H trend is up and price pulls back to the 20 EMA…"
               />
-              {error && <p role="alert" className="mt-3 px-2 text-sm text-fail">{error}</p>}
+              {error && <NoticeBanner tone="error" className="mt-3">{error}</NoticeBanner>}
 
               <div className="mt-5">
                 <p className="mb-2.5 px-1 text-sm text-ink/70">Not sure how to start? Try one:</p>
@@ -522,7 +524,7 @@ export default function ChecklistPage() {
 
             <div className="shrink-0 px-4 pb-4 sm:px-6">
               <div className="mx-auto w-full max-w-[760px]">
-                {error && <p role="alert" className="mb-2 px-2 text-sm text-fail">{error}</p>}
+                {error && <NoticeBanner tone="error" className="mb-2">{error}</NoticeBanner>}
                 {locked ? (
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-panel px-4 py-3">
                     <p className="text-sm text-ink/80">

@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Toaster as SonnerToaster, toast } from "sonner";
+import { messages } from "@/lib/messages";
+import ThemedIcon from "./themed-icon";
+import "./feedback.css";
 
 export function Toaster() {
   const [theme, setTheme] = useState<"light" | "dark">("dark");
@@ -29,7 +32,7 @@ export function Toaster() {
     const url = new URL(window.location.href);
     const notice = url.searchParams.get("notice");
     if (notice === "deletion_cancelled") {
-      toast.success("Welcome back. Your account deletion was cancelled.");
+      toast.success(messages.deletionCancelled);
     }
     if (notice) {
       url.searchParams.delete("notice");
@@ -37,48 +40,22 @@ export function Toaster() {
     }
   }, []);
 
-  useEffect(() => {
-    function handleOnline() {
-      toast.success("Connection restored. You are back online.", {
-        id: "network-status",
-        duration: 3500,
-      });
-    }
-
-    function handleOffline() {
-      toast.error("You are offline. Please check your internet connection.", {
-        id: "network-status",
-        duration: 8000,
-      });
-    }
-
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
-      handleOffline();
-    }
-
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-    };
-  }, []);
-
   return (
     <SonnerToaster
-      position="top-right"
+      position="bottom-center"
       theme={theme}
-      richColors
       closeButton
-      toastOptions={{
-        style: {
-          background: "var(--color-surface)",
-          border: "1px solid var(--color-line)",
-          color: "var(--color-ink)",
-          fontFamily: "var(--font-sans)",
-        },
+      style={{ "--width": "560px" } as CSSProperties}
+      gap={10}
+      duration={4500}
+      icons={{
+        success: <ThemedIcon src="/messages/success" size={18} />,
+        info: <ThemedIcon src="/messages/info" size={18} />,
+        warning: <ThemedIcon src="/messages/warning" size={18} />,
+        error: <ThemedIcon src="/messages/error" size={18} />,
+        close: <ThemedIcon src="/messages/close" size={14} />,
       }}
+      toastOptions={{ className: "edge-toast", closeButtonAriaLabel: "Dismiss message" }}
     />
   );
 }

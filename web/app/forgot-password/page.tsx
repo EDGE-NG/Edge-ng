@@ -1,5 +1,7 @@
 "use client";
 
+import NoticeBanner from "../_components/notice-banner";
+
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 
@@ -98,12 +100,9 @@ export default function ForgotPasswordPage() {
 
           {sent ? (
             <div className="mt-7 space-y-5">
-              <div className="rounded-xl border border-pass/40 bg-pass-bg p-4 text-sm text-pass">
-                <p className="font-semibold">✓ Check your inbox</p>
-                <p className="mt-1 text-ink/85 leading-relaxed">
-                  If an account exists for <strong className="text-ink">{email}</strong>, we sent a password reset link. Open the link to create a new password.
-                </p>
-              </div>
+              <NoticeBanner tone="success">
+                If an account exists for <strong>{email}</strong>, a password reset link is on its way. Check your inbox.
+              </NoticeBanner>
 
               <div className="pt-2">
                 <Link
@@ -145,11 +144,7 @@ export default function ForgotPasswordPage() {
                 />
               </div>
 
-              {shownError && (
-                <p role="alert" className="rounded-xl border border-fail/40 bg-err-bg px-3.5 py-2.5 text-sm text-fail">
-                  {shownError}
-                </p>
-              )}
+              {shownError && <NoticeBanner tone="error">{shownError}</NoticeBanner>}
 
               <button
                 type="submit"
