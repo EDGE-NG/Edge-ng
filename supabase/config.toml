@@ -284,11 +284,31 @@ content_path = "./supabase/templates/invite.html"
 subject = "Your Edge verification code"
 content_path = "./supabase/templates/reauthentication.html"
 
-# Uncomment to customize notification email template
-# [auth.email.notification.password_changed]
-# enabled = true
-# subject = "Your password has been changed"
-# content_path = "./supabase/templates/password_changed_notification.html"
+# Security emails: sent after an account change (Settings -> Notifications
+# "Security alerts", which can't be turned off). Off by default in Supabase.
+# The hosted project uses the same files: Authentication -> Emails -> switch
+# each one on, then paste the subject and HTML (supabase/templates/README.md).
+[auth.email.notification.password_changed]
+enabled = true
+subject = "Your Edge password was changed"
+content_path = "./supabase/templates/password_changed_notification.html"
+
+# Sent to the OLD address, so the owner hears about it even if someone else
+# moved the account to their own email.
+[auth.email.notification.email_changed]
+enabled = true
+subject = "Your Edge email address was changed"
+content_path = "./supabase/templates/email_changed_notification.html"
+
+[auth.email.notification.mfa_factor_enrolled]
+enabled = true
+subject = "An authenticator was added to your Edge account"
+content_path = "./supabase/templates/mfa_factor_enrolled_notification.html"
+
+[auth.email.notification.mfa_factor_unenrolled]
+enabled = true
+subject = "An authenticator was removed from your Edge account"
+content_path = "./supabase/templates/mfa_factor_unenrolled_notification.html"
 
 [auth.sms]
 # Allow/disallow the phone provider. When false, users can't sign up or sign in with SMS.

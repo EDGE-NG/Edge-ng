@@ -47,6 +47,7 @@ TWELVE_DATA_API_KEY=
 
 # Optional
 BILLING_PREVIEW=
+CONNECTIONS_PREVIEW=
 WORKSPACE_ORDER_PREVIEW=
 EDGE_MAINTENANCE=
 EDGE_MAINTENANCE_UNTIL=
@@ -75,6 +76,8 @@ APP_URL=
 ```
 
 Keep `BILLING_PREVIEW` blank on the live site. Set it to `1` in a test deployment to show the sample Plans and Billing screens. Local development shows the preview automatically.
+
+Set `CONNECTIONS_PREVIEW` to `1` to show the Connections tab and enable its preview link at `/app/settings?tab=connections`. Keep it blank on the live site.
 
 Set `WORKSPACE_ORDER_PREVIEW` to `1` in local development or a test deployment to show **Order preview** in the Trade workspace header. The signed-in preview at `/app/workspace/order-preview` uses sample data and simulated order actions. Keep the variable blank on the live site.
 
