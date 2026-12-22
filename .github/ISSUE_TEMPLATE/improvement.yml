@@ -1,0 +1,80 @@
+name: Improvement
+description: Something works, but should be better (design, wording, speed, accessibility, code quality).
+title: "[Improvement] "
+labels: ["enhancement", "needs-validation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read "Issues" in AGENTS.md first. You **cannot** work on an issue you report: another teammate validates it, and someone other than you does the work.
+        Only suggest what the PRD describes. Brand-new features go to Daniel, not into an issue.
+        No secrets, keys, passwords or real user data in the text or screenshots.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Sign up / sign in / 2-step
+        - Opening chat
+        - Checklist (plan to rules, approval)
+        - Evidence images
+        - Workspace and chart
+        - Gate decision (Approved / Denied / Needs evidence)
+        - Override and journal
+        - Settings
+        - Landing page
+        - Backend (api / database)
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: The page URL, or the file and line for a code improvement.
+    validations:
+      required: true
+
+  - type: input
+    id: prd
+    attributes:
+      label: PRD reference
+      description: The PRD ID this supports (e.g. PR-CL-3). Write "none" if there isn't one.
+    validations:
+      required: true
+
+  - type: textarea
+    id: now
+    attributes:
+      label: How it is now
+    validations:
+      required: true
+
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot of how it is now
+      description: |
+        Paste or drag a screenshot, with the part to improve visible (crop or circle it).
+        For a code-only improvement, write "code only" and paste the code lines instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: The improvement
+      description: What should change, and why it is better for the trader. A mockup or sketch helps.
+    validations:
+      required: true
+
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: How the person who does the work will know it is finished.
+      placeholder: "- The button reads \"Check my trade\" on desktop and phone"
+    validations:
+      required: true

@@ -4,6 +4,7 @@
 
 **PRD references:** <!-- e.g. PR-CL-3, flow F2 -->
 **Area:** <!-- Backend / Frontend / Design / AI / Legal / Tests -->
+**Fixes:** <!-- e.g. Fixes #12. Only validated issues that you did not report (AGENTS.md, "Issues"). Delete this line if there is no issue. -->
 
 ## Screenshots (for any screen change)
 

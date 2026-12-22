@@ -1,0 +1,237 @@
+# Enforces the issue rules in AGENTS.md ("Issues"):
+# - every issue follows the form and has a screenshot (or "code only")
+# - another teammate validates it (/validate or /reject); the reporter cannot
+# - only a validated issue can be claimed (/claim), and never by its reporter
+# - a pull request that fixes an issue fails this check if its author reported
+#   the issue, or if the issue is not validated
+# Make "Issue rules - reporter does not fix own issue" a required check on main.
+name: Issue rules
+
+on:
+  issues:
+    types: [opened, edited, labeled, assigned]
+  issue_comment:
+    types: [created]
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened]
+
+jobs:
+  issues:
+    name: Issue rules - triage
+    if: github.event_name == 'issues' || (github.event_name == 'issue_comment' && !github.event.issue.pull_request)
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      contents: read
+    steps:
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const issue = context.payload.issue;
+            const number = issue.number;
+            const reporter = issue.user.login;
+            const actor = context.payload.sender.login;
+            const labels = issue.labels.map((l) => l.name);
+            const has = (name) => labels.includes(name);
+
+            const say = (body) => github.rest.issues.createComment({ owner, repo, issue_number: number, body });
+            const addLabels = (names) => github.rest.issues.addLabels({ owner, repo, issue_number: number, labels: names });
+            const removeLabel = async (name) => {
+              if (!has(name)) return;
+              await github.rest.issues.removeLabel({ owner, repo, issue_number: number, name }).catch(() => {});
+            };
+            const isTeammate = async (login) => {
+              try {
+                const { data } = await github.rest.repos.getCollaboratorPermissionLevel({ owner, repo, username: login });
+                return ["admin", "maintain", "write"].includes(data.permission);
+              } catch {
+                return false;
+              }
+            };
+
+            // ---- Form and screenshot check (on open and edit) ----
+            const FORMS = {
+              bug: ["Area", "Where", "PRD reference", "Steps to reproduce", "What should happen", "What happens instead", "Screenshot", "Severity"],
+              improvement: ["Area", "Where", "PRD reference", "How it is now", "Screenshot of how it is now", "The improvement", "Done when"],
+            };
+            function checkBody(body) {
+              const text = body || "";
+              const headings = [...text.matchAll(/^###\s+(.+?)\s*$/gm)].map((m) => m[1].trim());
+              const missingFor = (form) => FORMS[form].filter((h) => !headings.includes(h));
+              const bugMissing = missingFor("bug");
+              const impMissing = missingFor("improvement");
+              const missing = bugMissing.length <= impMissing.length ? bugMissing : impMissing;
+              const hasImage = /!\[[^\]]*\]\(|<img\s|github\.com\/user-attachments\/assets\//i.test(text);
+              const codeOnly = /^\s*code only\b/im.test(text);
+              return { missing, hasShot: hasImage || codeOnly };
+            }
+
+            if (context.eventName === "issues" && ["opened", "edited"].includes(context.payload.action)) {
+              const { missing, hasShot } = checkBody(issue.body);
+              const problems = [];
+              if (missing.length) problems.push(`- Missing sections: ${missing.map((m) => `\`### ${m}\``).join(", ")}`);
+              if (!hasShot) problems.push("- No screenshot. Paste one, or write `code only` and paste the code lines.");
+
+              if (context.payload.action === "opened" && !has("needs-validation") && !has("validated")) {
+                await addLabels(["needs-validation"]);
+              }
+              if (problems.length) {
+                if (!has("needs-template")) {
+                  await addLabels(["needs-template"]);
+                  await say(
+                    `@${reporter} this issue doesn't follow the issue form yet, so it can't be validated:\n\n${problems.join("\n")}\n\n` +
+                      `Edit the issue to fix it. See "Issues" in AGENTS.md for the sections.`
+                  );
+                }
+              } else if (has("needs-template")) {
+                await removeLabel("needs-template");
+                await say("Thanks, the issue now follows the form. A teammate other than the reporter can validate it with `/validate`.");
+              }
+              return;
+            }
+
+            // ---- The reporter cannot validate their own issue ----
+            if (context.eventName === "issues" && context.payload.action === "labeled") {
+              const added = context.payload.label.name;
+              if (added === "validated" && actor === reporter) {
+                await github.rest.issues.removeLabel({ owner, repo, issue_number: number, name: "validated" }).catch(() => {});
+                await say(`@${actor} you reported this issue, so you can't validate it. Another teammate has to comment \`/validate\`.`);
+              }
+              return;
+            }
+
+            // ---- The reporter cannot be assigned; nobody before validation ----
+            if (context.eventName === "issues" && context.payload.action === "assigned") {
+              const assignee = context.payload.assignee.login;
+              let reason = null;
+              if (assignee === reporter) reason = `@${assignee} reported this issue, so they can't work on it.`;
+              else if (!has("validated")) reason = `This issue isn't validated yet. A teammate other than @${reporter} must comment \`/validate\` first.`;
+              if (reason) {
+                await github.rest.issues.removeAssignees({ owner, repo, issue_number: number, assignees: [assignee] });
+                await say(`Removed @${assignee} as assignee. ${reason}`);
+              }
+              return;
+            }
+
+            // ---- Commands in comments ----
+            if (context.eventName !== "issue_comment") return;
+            const line = (context.payload.comment.body || "").trim().split(/\r?\n/)[0];
+            const cmd = line.match(/^\/(validate|reject|claim|unclaim)\b\s*(.*)$/i);
+            if (!cmd) return;
+            const command = cmd[1].toLowerCase();
+            const rest = cmd[2].trim();
+
+            if (!(await isTeammate(actor))) {
+              await say(`@${actor} only Edge teammates can use \`/${command}\`.`);
+              return;
+            }
+
+            if (command === "validate" || command === "reject") {
+              if (actor === reporter) {
+                await say(`@${actor} you reported this issue, so you can't ${command} it. Another teammate has to.`);
+                return;
+              }
+              if (command === "validate") {
+                if (has("needs-template")) {
+                  await say(`@${actor} this issue doesn't follow the form yet (see the \`needs-template\` label). @${reporter} has to fix it first.`);
+                  return;
+                }
+                await removeLabel("needs-validation");
+                await removeLabel("rejected");
+                await addLabels(["validated"]);
+                await say(`Validated by @${actor}. Anyone except @${reporter} can now pick it up with \`/claim\`.`);
+              } else {
+                if (!rest) {
+                  await say(`@${actor} please give a reason: \`/reject <reason>\`.`);
+                  return;
+                }
+                await removeLabel("needs-validation");
+                await removeLabel("validated");
+                await addLabels(["rejected"]);
+                await say(`Rejected by @${actor}: ${rest}`);
+                await github.rest.issues.update({ owner, repo, issue_number: number, state: "closed", state_reason: "not_planned" });
+              }
+              return;
+            }
+
+            if (command === "claim") {
+              if (actor === reporter) {
+                await say(`@${actor} you reported this issue, so you can't work on it. Another teammate has to claim it.`);
+                return;
+              }
+              if (!has("validated")) {
+                await say(`@${actor} this issue isn't validated yet. A teammate other than @${reporter} must comment \`/validate\` first.`);
+                return;
+              }
+              const others = issue.assignees.map((a) => a.login).filter((l) => l !== actor);
+              if (others.length) {
+                await say(`@${actor} this issue is already claimed by @${others.join(", @")}.`);
+                return;
+              }
+              await github.rest.issues.addAssignees({ owner, repo, issue_number: number, assignees: [actor] });
+              await addLabels(["in-progress"]);
+              await say(`Claimed by @${actor}. Open a pull request with \`Fixes #${number}\` in its description.`);
+              return;
+            }
+
+            if (command === "unclaim") {
+              if (!issue.assignees.some((a) => a.login === actor)) {
+                await say(`@${actor} you haven't claimed this issue.`);
+                return;
+              }
+              await github.rest.issues.removeAssignees({ owner, repo, issue_number: number, assignees: [actor] });
+              await removeLabel("in-progress");
+              await say(`@${actor} gave this issue back. Anyone except @${reporter} can claim it.`);
+            }
+
+  pull-request:
+    name: Issue rules - reporter does not fix own issue
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const pr = context.payload.pull_request;
+            const author = pr.user.login;
+            // Ignore the template's <!-- hints -->, which contain an example "Fixes #12"
+            const body = (pr.body || "").replace(/<!--[\s\S]*?-->/g, "");
+            const numbers = [...new Set(
+              [...body.matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+#(\d+)\b/gi)].map((m) => Number(m[1]))
+            )];
+
+            if (!numbers.length) {
+              core.info("This pull request doesn't fix an issue. Nothing to check.");
+              return;
+            }
+
+            const problems = [];
+            for (const n of numbers) {
+              let issue;
+              try {
+                ({ data: issue } = await github.rest.issues.get({ owner, repo, issue_number: n }));
+              } catch {
+                problems.push(`#${n} doesn't exist in this repository.`);
+                continue;
+              }
+              if (issue.pull_request) continue;
+              const labels = issue.labels.map((l) => (typeof l === "string" ? l : l.name));
+              if (issue.user.login === author) {
+                problems.push(`#${n} was reported by @${author}, who opened this pull request. The reporter can't fix their own issue.`);
+              }
+              if (!labels.includes("validated")) {
+                problems.push(`#${n} isn't validated. A teammate other than the reporter must comment /validate on it first.`);
+              }
+            }
+
+            if (problems.length) {
+              core.setFailed(problems.join("\n"));
+            } else {
+              core.info(`OK: ${numbers.map((n) => `#${n}`).join(", ")} validated, and not reported by @${author}.`);
+            }
