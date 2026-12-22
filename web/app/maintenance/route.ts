@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { isMaintenanceEnabled, maintenanceEstimate, maintenanceHeaders } from "@/lib/maintenance";
+import { edgeMarkSvg } from "../_components/edge-mark";
 import { documentPreferencesScript } from "../_components/document-preferences";
 
 const timeFormat = new Intl.DateTimeFormat("en-GB", {
@@ -39,7 +40,7 @@ export async function GET(request: Request) {
 </head>
 <body>
   <main>
-    <div class="maintenance-logo"><span class="maintenance-mark" aria-hidden="true"><span></span><span></span><span></span></span> Edge</div>
+    <div class="maintenance-logo">${edgeMarkSvg("maintenance-mark", "maintenance-edge-mark-")} Edge</div>
     <section aria-labelledby="maintenance-title" class="maintenance-card">
       <div class="maintenance-icon" aria-hidden="true">
         <img class="maintenance-icon-dark" src="/system/wrench-dark.svg" alt="" width="28" height="28">

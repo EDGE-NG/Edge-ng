@@ -1,6 +1,7 @@
 "use client";
 
 import NoticeBanner from "../_components/notice-banner";
+import EdgeMark from "../_components/edge-mark";
 
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
@@ -12,22 +13,6 @@ const URL_ERRORS: Record<string, string> = {
 const noSubscribe = () => () => {};
 const readUrlError = () =>
   URL_ERRORS[new URLSearchParams(window.location.search).get("error") ?? ""] ?? "";
-
-function EdgeMark({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 54 44" fill="none" aria-hidden="true">
-      <defs>
-        <linearGradient id="em-fp-g" x1="0" y1="0" x2="54" y2="44" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#5ef088" />
-          <stop offset="1" stopColor="#dcff3c" />
-        </linearGradient>
-      </defs>
-      <rect x="14" y="2" width="40" height="9" rx="4.5" fill="url(#em-fp-g)" />
-      <rect x="7" y="17" width="40" height="9" rx="4.5" fill="url(#em-fp-g)" />
-      <rect y="32" width="40" height="9" rx="4.5" fill="url(#em-fp-g)" />
-    </svg>
-  );
-}
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
