@@ -35,7 +35,7 @@ import {
   ConfirmItIsYouModal,
 } from "./security-modals";
 import { toast } from "../../_components/toaster";
-import { applyTheme, getStoredTheme, type Theme } from "../../_components/theme-toggle";
+import { applyTheme, readStoredTheme, type Theme } from "../../_components/theme-toggle";
 import {
   fetchDeviceSessions,
   handleSessionExpired,
@@ -209,7 +209,8 @@ export default function SettingsView({
             const loadedTz = data.user.timezone || "UTC";
             const loadedMarkets = data.user.preferredMarkets || [];
             const loadedAvatar = data.user.avatarUrl || null;
-            const loadedTheme: Theme = data.user.theme ? (data.user.theme as Theme) : getStoredTheme();
+            // The browser choice wins. The saved profile theme only fills a gap.
+            const loadedTheme: Theme = readStoredTheme() ?? ((data.user.theme as Theme) || "dark");
 
             setEmail(data.user.email || "");
             setIsGoogle(Boolean(data.user.isGoogle));
@@ -218,7 +219,9 @@ export default function SettingsView({
             setPreferredMarkets(loadedMarkets);
             setAvatarUrl(loadedAvatar);
             setTheme(loadedTheme);
-            applyTheme(loadedTheme);
+            // Apply only when this browser has no choice yet, so a page load
+            // never changes the theme the user picked in the header.
+            if (!readStoredTheme()) applyTheme(loadedTheme);
 
             setInitialProfile({
               displayName: loadedName,
