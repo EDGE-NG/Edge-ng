@@ -1,0 +1,91 @@
+name: Bug
+description: Something on the site or in the code does not work as the PRD says.
+title: "[Bug] "
+labels: ["bug", "needs-validation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read "Issues" in AGENTS.md first. You **cannot** work on an issue you report: another teammate validates it, and someone other than you fixes it.
+        One problem per issue. No secrets, keys, passwords or real user data in the text or screenshots.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Sign up / sign in / 2-step
+        - Opening chat
+        - Checklist (plan to rules, approval)
+        - Evidence images
+        - Workspace and chart
+        - Gate decision (Approved / Denied / Needs evidence)
+        - Override and journal
+        - Settings
+        - Landing page
+        - Backend (api / database)
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: The page URL (e.g. https://edge-ng.vercel.app/app/workspace), or the file and line for a code-only bug (e.g. web/lib/gate.ts:42).
+    validations:
+      required: true
+
+  - type: input
+    id: prd
+    attributes:
+      label: PRD reference
+      description: The PRD ID this breaks (e.g. PR-GT-7, REQ-LLM-2). Write "none" if there isn't one.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Sign in as a test user
+        2. Open the workspace
+        3. Press Buy
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happens instead
+    validations:
+      required: true
+
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot
+      description: |
+        Paste or drag a screenshot of the problem, with the broken part visible (crop or circle it).
+        For a code-only bug with nothing on screen, write "code only" and paste the code lines instead.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options:
+        - Blocker (core loop broken, or a PRD safety rule broken)
+        - Major (a feature does not work)
+        - Minor (works, but wrong or confusing)
+    validations:
+      required: true

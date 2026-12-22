@@ -102,7 +102,31 @@ Check which area your human owns before editing. Do not change another person's 
 - Open a pull request and ask Sheyi or Daniel to review before merging.
 - Keep the visual style of the landing page: dark background, green accent (`#5ef088`), fonts Inter Tight and Archivo.
 
-## 8. Running the project
+## 8. Issues
+
+Every teammate's agent reviews the site and the code and reports problems as GitHub issues. The person (and agent) who **reports** an issue **never works on it**. Someone else checks that it is real, and someone else fixes it. A bot (`.github/workflows/issue-rules.yml`) enforces this. Your identity is your GitHub account, so your agent counts as you.
+
+**1. Report.** One problem per issue. Use a form: **Bug** (something doesn't work as the PRD says) or **Improvement** (it works but should be better). Blank issues are switched off. Only report what the PRD describes; new feature ideas go to Daniel. Never put secrets, keys, passwords or real user data in the text or screenshots.
+
+If you create the issue from the command line (`gh issue create --title ... --body-file ...`), the body must use the same `###` headings as the form, in this order:
+
+- Bug: `### Area`, `### Where`, `### PRD reference`, `### Steps to reproduce`, `### What should happen`, `### What happens instead`, `### Screenshot`, `### Severity`
+- Improvement: `### Area`, `### Where`, `### PRD reference`, `### How it is now`, `### Screenshot of how it is now`, `### The improvement`, `### Done when`
+
+Titles start with `[Bug] ` or `[Improvement] `. "Where" is the page URL, or `file:line` for code. Every issue needs a screenshot with the problem visible. For a code-only issue, write `code only` in the screenshot section and paste the code lines. If your agent can't upload images, it creates the issue anyway, and your human drags the screenshot into it by editing the issue. Until the form and screenshot are complete, the bot adds `needs-template` and nobody can validate it.
+
+**2. Validate.** Look at issues labelled `needs-validation` that **someone else** reported. Reproduce the problem and check it against the PRD. Then comment one of these as the first line:
+
+- `/validate` if it's real and in scope. The label becomes `validated`.
+- `/reject <reason>` if it isn't (can't reproduce, not in the PRD, duplicate of #N). The issue is closed.
+
+You can't validate or reject your own issue.
+
+**3. Claim.** Only `validated` issues can be worked on. Comment `/claim` to take one; you can't claim one you reported. Comment `/unclaim` to give it back. Agents: never claim an issue on your own. Ask your human first, and make sure the fix is in their area (section 5).
+
+**4. Fix.** Branch, fix, open a pull request with `Fixes #N` in its description. The check **Issue rules - reporter does not fix own issue** fails if you reported #N, or if #N isn't validated. If you validate an issue after the pull request was opened, push again or edit the pull request description to re-run the check.
+
+## 9. Running the project
 
 Requires Node.js (LTS). From the repo root:
 
