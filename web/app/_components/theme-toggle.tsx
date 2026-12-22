@@ -5,15 +5,33 @@ import { IconMoon, IconSun } from "./icons";
 
 export type Theme = "light" | "dark" | "system";
 
-export function getStoredTheme(): Theme {
-  if (typeof window === "undefined") return "dark";
+/** The theme this browser remembers, or null when it has none. */
+export function readStoredTheme(): Theme | null {
+  if (typeof window === "undefined") return null;
   try {
     const t = localStorage.getItem("edge-theme");
     if (t === "light" || t === "dark" || t === "system") return t;
   } catch {
     // ignore
   }
-  return "dark";
+  return null;
+}
+
+export function getStoredTheme(): Theme {
+  return readStoredTheme() ?? "dark";
+}
+
+/** Save the choice to the signed-in profile so other pages and devices agree. */
+export async function saveThemeToProfile(theme: Theme) {
+  try {
+    await fetch("/api/settings/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ theme }),
+    });
+  } catch {
+    // A display choice must never block the page.
+  }
 }
 
 export function applyTheme(theme: Theme) {
@@ -63,6 +81,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
   function toggle() {
     const next: Theme = isLight ? "dark" : "light";
     applyTheme(next);
+    void saveThemeToProfile(next);
   }
 
   return (
