@@ -46,15 +46,7 @@ main {
   line-height: 27px;
 }
 
-.maintenance-mark { display: grid; width: 30px; gap: 4px; }
-.maintenance-mark > span {
-  width: 28px;
-  height: 6px;
-  border-radius: 3px;
-  background: linear-gradient(90deg, #d6f25c, #3dbf6e);
-}
-.maintenance-mark > span:nth-child(2) { width: 26px; margin-left: 1px; }
-.maintenance-mark > span:nth-child(3) { width: 24px; margin-left: 2px; }
+.maintenance-mark { flex: none; width: 30px; height: 25px; }
 
 .maintenance-card {
   display: flex;

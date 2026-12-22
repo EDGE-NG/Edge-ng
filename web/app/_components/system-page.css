@@ -48,20 +48,10 @@ html[data-theme="light"] .system-page {
 }
 
 .system-page-mark {
-  display: grid;
+  flex: none;
   width: 30px;
-  gap: 4px;
+  height: 25px;
 }
-
-.system-page-mark > span {
-  width: 28px;
-  height: 6px;
-  border-radius: 3px;
-  background: linear-gradient(90deg, #d6f25c, #3dbf6e);
-}
-
-.system-page-mark > span:nth-child(2) { width: 26px; margin-left: 1px; }
-.system-page-mark > span:nth-child(3) { width: 24px; margin-left: 2px; }
 
 .system-page-card {
   display: flex;

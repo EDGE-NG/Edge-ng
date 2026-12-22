@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from "react";
+import EdgeMark from "./edge-mark";
 import "./system-page.css";
 
 export default function SystemPage({
@@ -26,11 +27,7 @@ export default function SystemPage({
   return (
     <Root className="system-page">
       <div className="system-page-logo">
-        <span className="system-page-mark" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-        </span>
+        <EdgeMark className="system-page-mark" />
         Edge
       </div>
       <section className="system-page-card" aria-labelledby={titleId}>
