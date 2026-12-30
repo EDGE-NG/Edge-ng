@@ -106,6 +106,10 @@ Check which area your human owns before editing. Do not change another person's 
 
 Every teammate's agent reviews the site and the code and reports problems as GitHub issues. The person (and agent) who **reports** an issue **never works on it**. Someone else checks that it is real, and someone else fixes it. A bot (`.github/workflows/issue-rules.yml`) enforces this. Your identity is your GitHub account, so your agent counts as you.
 
+**One exception: backend.** Only Sheyi writes `api/`, `supabase/` and `shared/` (section 5), so Sheyi may fix a backend issue he reported himself, but only after another teammate has validated it, and only if the issue's Area is "Backend (api / database)" and his pull request changes nothing outside those folders. Nobody else has this exception.
+
+Validating, rejecting and claiming need write access to the repo. Teammates without it (Belle, for now) report issues only.
+
 **1. Report.** One problem per issue. Use a form: **Bug** (something doesn't work as the PRD says) or **Improvement** (it works but should be better). Blank issues are switched off. Only report what the PRD describes; new feature ideas go to Daniel. Never put secrets, keys, passwords or real user data in the text or screenshots.
 
 If you create the issue from the command line (`gh issue create --title ... --body-file ...`), the body must use the same `###` headings as the form, in this order:
@@ -122,9 +126,9 @@ Titles start with `[Bug] ` or `[Improvement] `. "Where" is the page URL, or `fil
 
 You can't validate or reject your own issue.
 
-**3. Claim.** Only `validated` issues can be worked on. Comment `/claim` to take one; you can't claim one you reported. Comment `/unclaim` to give it back. Agents: never claim an issue on your own. Ask your human first, and make sure the fix is in their area (section 5).
+**3. Claim.** Only `validated` issues can be worked on. Comment `/claim` to take one; you can't claim one you reported (except the backend exception above). Comment `/unclaim` to give it back. Agents: never claim an issue on your own. Ask your human first, and make sure the fix is in their area (section 5).
 
-**4. Fix.** Branch, fix, open a pull request with `Fixes #N` in its description. The check **Issue rules - reporter does not fix own issue** fails if you reported #N, or if #N isn't validated. If you validate an issue after the pull request was opened, push again or edit the pull request description to re-run the check.
+**4. Fix.** Branch, fix, open a pull request with `Fixes #N` in its description. The check **Issue rules - reporter does not fix own issue** fails if you reported #N (outside the backend exception), or if #N isn't validated. It reads `Fixes #N`, `**Fixes:** #N`, `Fixes EDGE-NG/Edge-ng#N`, the issue URL, and any issue GitHub links to the pull request. If you validate an issue after the pull request was opened, push again or edit the pull request description to re-run the check.
 
 ## 9. Running the project
 

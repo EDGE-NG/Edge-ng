@@ -4,6 +4,8 @@
 # - only a validated issue can be claimed (/claim), and never by its reporter
 # - a pull request that fixes an issue fails this check if its author reported
 #   the issue, or if the issue is not validated
+# - exception: an area owner may fix a validated issue they reported in their
+#   own area (AREA_OWNERS below), if the pull request only touches that area
 # Make "Issue rules - reporter does not fix own issue" a required check on main.
 name: Issue rules
 
@@ -42,6 +44,11 @@ jobs:
               if (!has(name)) return;
               await github.rest.issues.removeLabel({ owner, repo, issue_number: number, name }).catch(() => {});
             };
+            // Area owners may fix their own reports in their own area, once a
+            // teammate has validated them. Keep in step with the pull-request job.
+            const AREA_OWNERS = { Oluwaseyifunmixx: "Backend (api / database)" };
+            const areaOf = (body) => ((body || "").match(/^###\s+Area\s*\r?\n+\s*([^\r\n]+)/m) || [])[1]?.trim();
+            const ownerMayFix = (login) => Boolean(AREA_OWNERS[login]) && areaOf(issue.body) === AREA_OWNERS[login];
             const isTeammate = async (login) => {
               try {
                 const { data } = await github.rest.repos.getCollaboratorPermissionLevel({ owner, repo, username: login });
@@ -106,7 +113,7 @@ jobs:
             if (context.eventName === "issues" && context.payload.action === "assigned") {
               const assignee = context.payload.assignee.login;
               let reason = null;
-              if (assignee === reporter) reason = `@${assignee} reported this issue, so they can't work on it.`;
+              if (assignee === reporter && !ownerMayFix(assignee)) reason = `@${assignee} reported this issue, so they can't work on it.`;
               else if (!has("validated")) reason = `This issue isn't validated yet. A teammate other than @${reporter} must comment \`/validate\` first.`;
               if (reason) {
                 await github.rest.issues.removeAssignees({ owner, repo, issue_number: number, assignees: [assignee] });
@@ -141,7 +148,10 @@ jobs:
                 await removeLabel("needs-validation");
                 await removeLabel("rejected");
                 await addLabels(["validated"]);
-                await say(`Validated by @${actor}. Anyone except @${reporter} can now pick it up with \`/claim\`.`);
+                const who = ownerMayFix(reporter)
+                  ? `Anyone can now pick it up with \`/claim\`, including @${reporter} (area owner).`
+                  : `Anyone except @${reporter} can now pick it up with \`/claim\`.`;
+                await say(`Validated by @${actor}. ${who}`);
               } else {
                 if (!rest) {
                   await say(`@${actor} please give a reason: \`/reject <reason>\`.`);
@@ -157,7 +167,7 @@ jobs:
             }
 
             if (command === "claim") {
-              if (actor === reporter) {
+              if (actor === reporter && !ownerMayFix(actor)) {
                 await say(`@${actor} you reported this issue, so you can't work on it. Another teammate has to claim it.`);
                 return;
               }
@@ -183,7 +193,7 @@ jobs:
               }
               await github.rest.issues.removeAssignees({ owner, repo, issue_number: number, assignees: [actor] });
               await removeLabel("in-progress");
-              await say(`@${actor} gave this issue back. Anyone except @${reporter} can claim it.`);
+              await say(`@${actor} gave this issue back. ${ownerMayFix(reporter) ? "Anyone" : `Anyone except @${reporter}`} can claim it.`);
             }
 
   pull-request:
@@ -193,6 +203,7 @@ jobs:
     permissions:
       issues: read
       pull-requests: read
+      contents: read
     steps:
       - uses: actions/github-script@v9
         with:
@@ -202,9 +213,38 @@ jobs:
             const author = pr.user.login;
             // Ignore the template's <!-- hints -->, which contain an example "Fixes #12"
             const body = (pr.body || "").replace(/<!--[\s\S]*?-->/g, "");
-            const numbers = [...new Set(
-              [...body.matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+#(\d+)\b/gi)].map((m) => Number(m[1]))
-            )];
+            // Same list as the triage job: area owners may fix their own reports in their area
+            const AREA_OWNERS = { Oluwaseyifunmixx: "Backend (api / database)" };
+            const AREA_PATHS = { "Backend (api / database)": ["api/", "supabase/", "shared/"] };
+            const areaOf = (text) => ((text || "").match(/^###\s+Area\s*\r?\n+\s*([^\r\n]+)/m) || [])[1]?.trim();
+
+            // Issues named with a closing keyword: "Fixes #12", "**Fixes:** #12",
+            // "Fixes EDGE-NG/Edge-ng#12" or the issue URL
+            const keyword = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)[\s:*]+(?:#|EDGE-NG\/Edge-ng#|https:\/\/github\.com\/EDGE-NG\/Edge-ng\/issues\/)(\d+)\b/gi;
+            const found = [...body.matchAll(keyword)].map((m) => Number(m[1]));
+
+            // Plus every issue GitHub itself will close with this pull request
+            try {
+              const q = `query($owner: String!, $repo: String!, $n: Int!) {
+                repository(owner: $owner, name: $repo) {
+                  pullRequest(number: $n) { closingIssuesReferences(first: 50) { nodes { number } } }
+                }
+              }`;
+              const res = await github.graphql(q, { owner, repo, n: pr.number });
+              for (const node of res.repository.pullRequest.closingIssuesReferences.nodes) found.push(node.number);
+            } catch (e) {
+              core.warning(`Could not read the issues GitHub links to this pull request: ${e.message}`);
+            }
+            const numbers = [...new Set(found)];
+
+            let files = null;
+            const prFiles = async () => {
+              if (!files) {
+                files = (await github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number: pr.number, per_page: 100 }))
+                  .flatMap((f) => [f.filename, f.previous_filename].filter(Boolean));
+              }
+              return files;
+            };
 
             if (!numbers.length) {
               core.info("This pull request doesn't fix an issue. Nothing to check.");
@@ -223,7 +263,20 @@ jobs:
               if (issue.pull_request) continue;
               const labels = issue.labels.map((l) => (typeof l === "string" ? l : l.name));
               if (issue.user.login === author) {
-                problems.push(`#${n} was reported by @${author}, who opened this pull request. The reporter can't fix their own issue.`);
+                const area = areaOf(issue.body);
+                const ownArea = AREA_OWNERS[author] && area === AREA_OWNERS[author];
+                if (!ownArea) {
+                  problems.push(`#${n} was reported by @${author}, who opened this pull request. The reporter can't fix their own issue.`);
+                } else {
+                  const allowed = AREA_PATHS[area] || [];
+                  const outside = (await prFiles()).filter((f) => !allowed.some((p) => f.startsWith(p)));
+                  if (outside.length) {
+                    problems.push(
+                      `#${n} was reported by @${author}. As area owner they may fix it, but only with changes in ${allowed.join(", ")}. ` +
+                        `This pull request also changes: ${outside.slice(0, 10).join(", ")}${outside.length > 10 ? ", ..." : ""}`
+                    );
+                  }
+                }
               }
               if (!labels.includes("validated")) {
                 problems.push(`#${n} isn't validated. A teammate other than the reporter must comment /validate on it first.`);
