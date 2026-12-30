@@ -48,6 +48,7 @@ TWELVE_DATA_API_KEY=
 # Optional
 BILLING_PREVIEW=
 CONNECTIONS_PREVIEW=
+WORKSPACE_ORDER_PREVIEW=
 EDGE_MAINTENANCE=
 EDGE_MAINTENANCE_UNTIL=
 GROQ_MODEL=
@@ -77,6 +78,8 @@ APP_URL=
 Keep `BILLING_PREVIEW` blank on the live site. Set it to `1` in a test deployment to show the sample Plans and Billing screens. Local development shows the preview automatically.
 
 Set `CONNECTIONS_PREVIEW` to `1` to show the Connections tab and enable its preview link at `/app/settings?tab=connections`. Keep it blank on the live site.
+
+Set `WORKSPACE_ORDER_PREVIEW` to `1` in local development or a test deployment to show **Order preview** in the Trade workspace header. The signed-in preview at `/app/workspace/order-preview` uses sample data and simulated order actions. Keep the variable blank on the live site.
 
 Set `EDGE_MAINTENANCE` to `1` on the web deployment to serve the maintenance page with HTTP 503. Web API requests also receive HTTP 503, including writes from open tabs. The site-status endpoint stays available to report maintenance. Set `EDGE_MAINTENANCE_UNTIL` to an optional ISO 8601 timestamp with a time zone. Edge shows the estimate in West Africa Time and uses it for `Retry-After`. With no future estimate, `Retry-After` is 300 seconds. Clear the flag and restart or redeploy to reopen those routes.
 

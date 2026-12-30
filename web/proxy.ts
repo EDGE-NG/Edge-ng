@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isBillingPreviewEnabled } from "./lib/billing-preview";
 import { isMaintenanceEnabled, maintenanceHeaders } from "./lib/maintenance";
+import { isWorkspaceOrderPreviewEnabled, WORKSPACE_ORDER_PREVIEW_PATH } from "./lib/workspace-order-preview";
 
 /**
  * Auth gate (Next 16 renamed middleware -> proxy).
@@ -33,6 +34,10 @@ export async function proxy(req: NextRequest) {
       return NextResponse.json({ error: "Edge is undergoing maintenance. Try again later." }, init);
     }
     return NextResponse.rewrite(new URL("/maintenance", req.url), init);
+  }
+
+  if (pathname === WORKSPACE_ORDER_PREVIEW_PATH && !isWorkspaceOrderPreviewEnabled()) {
+    return new NextResponse(null, { status: 404 });
   }
 
   // the chat moved to /checklist; keep old links working
