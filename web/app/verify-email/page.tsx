@@ -282,7 +282,7 @@ function VerifyEmailContent() {
           <button
             type="submit"
             disabled={!isComplete || busy}
-            className="mt-6 flex h-12 w-full items-center justify-center rounded-xl bg-[#0f824e] text-sm font-semibold text-white shadow-sm transition hover:bg-[#0c6b40] dark:bg-accent dark:text-[#04110a] dark:hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+            className="mt-6 flex h-12 w-full items-center justify-center rounded-xl bg-accent text-sm font-semibold text-on-accent shadow-sm transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
           >
             {busy ? "Verifying…" : "Verify email"}
           </button>

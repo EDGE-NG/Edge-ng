@@ -1,24 +1,27 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { chooseTheme, parseTheme, resolveTheme, type Theme } from "@/lib/theme";
 import { IconMoon, IconSun } from "./icons";
 
-export type Theme = "light" | "dark" | "system";
+export type { Theme };
+
+function computerPrefersLight() {
+  return typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: light)").matches;
+}
 
 /** The theme this browser remembers, or null when it has none. */
 export function readStoredTheme(): Theme | null {
   if (typeof window === "undefined") return null;
   try {
-    const t = localStorage.getItem("edge-theme");
-    if (t === "light" || t === "dark" || t === "system") return t;
+    return parseTheme(localStorage.getItem("edge-theme"));
   } catch {
-    // ignore
+    return null;
   }
-  return null;
 }
 
 export function getStoredTheme(): Theme {
-  return readStoredTheme() ?? "dark";
+  return chooseTheme(readStoredTheme(), null);
 }
 
 /** Save the choice to the signed-in profile so other pages and devices agree. */
@@ -42,11 +45,7 @@ export function applyTheme(theme: Theme) {
     // ignore
   }
 
-  let resolved = theme;
-  if (theme === "system") {
-    resolved = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
-  }
-  document.documentElement.setAttribute("data-theme", resolved);
+  document.documentElement.setAttribute("data-theme", resolveTheme(theme, computerPrefersLight()));
   window.dispatchEvent(new CustomEvent("edge:theme-changed", { detail: theme }));
 }
 
@@ -72,11 +71,7 @@ function getServerSnapshot(): Theme {
 export function ThemeToggle({ className = "" }: { className?: string }) {
   const currentTheme = useSyncExternalStore(subscribeTheme, getThemeSnapshot, getServerSnapshot);
 
-  const isLight =
-    currentTheme === "light" ||
-    (currentTheme === "system" &&
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-color-scheme: light)").matches);
+  const isLight = resolveTheme(currentTheme, computerPrefersLight()) === "light";
 
   function toggle() {
     const next: Theme = isLight ? "dark" : "light";

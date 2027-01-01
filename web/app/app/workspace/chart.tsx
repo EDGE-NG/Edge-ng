@@ -16,6 +16,7 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts";
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { chartColors, lineColor, type ChartColors } from "@/lib/chart-colors";
 
 export interface Candle {
   time: number;
@@ -33,7 +34,26 @@ export interface ChartHandle {
   capture: () => { image: string; visibleFrom?: number; visibleTo?: number } | null;
 }
 
-const LINE_COLORS = ["#ffc400", "#5ef088", "#7fb2ff", "#ff8bd1", "#c79bff"];
+function isLightTheme(): boolean {
+  return typeof document !== "undefined" && document.documentElement.getAttribute("data-theme") === "light";
+}
+
+function layoutOptions(col: ChartColors) {
+  return {
+    layout: {
+      background: { type: ColorType.Solid, color: col.background },
+      textColor: col.text,
+      panes: { separatorColor: col.separator },
+    },
+    grid: { vertLines: { color: col.grid }, horzLines: { color: col.grid } },
+    rightPriceScale: { borderColor: col.border },
+    timeScale: { borderColor: col.border },
+  } as const;
+}
+
+function candleOptions(col: ChartColors) {
+  return { upColor: col.up, downColor: col.down, wickUpColor: col.up, wickDownColor: col.down };
+}
 
 const ChartView = forwardRef<ChartHandle, { candles: Candle[]; indicators: IndicatorSeries[]; decimals: number }>(
   function ChartView({ candles, indicators, decimals }, ref) {
@@ -41,6 +61,8 @@ const ChartView = forwardRef<ChartHandle, { candles: Candle[]; indicators: Indic
     const chart = useRef<IChartApi | null>(null);
     const main = useRef<ISeriesApi<"Candlestick"> | null>(null);
     const lines = useRef<Map<string, ISeriesApi<"Line">>>(new Map());
+    /** Colour slot each line was given, so a theme change keeps its colour. */
+    const slots = useRef<Map<string, number>>(new Map());
     const fitted = useRef(false);
 
     useImperativeHandle(ref, () => ({
@@ -59,48 +81,26 @@ const ChartView = forwardRef<ChartHandle, { candles: Candle[]; indicators: Indic
     // create once
     useEffect(() => {
       if (!box.current) return;
-      const isLight = typeof document !== "undefined" && document.documentElement.getAttribute("data-theme") === "light";
+      const col = chartColors(isLightTheme());
+      const base = layoutOptions(col);
       const c = createChart(box.current, {
+        ...base,
         autoSize: true,
-        layout: {
-          background: { type: ColorType.Solid, color: isLight ? "#ffffff" : "#070b0a" },
-          textColor: isLight ? "#57605b" : "#9aa59f",
-          fontFamily: "Inter Tight, system-ui, sans-serif",
-          panes: { separatorColor: isLight ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.08)" },
-        },
-        grid: {
-          vertLines: { color: isLight ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.04)" },
-          horzLines: { color: isLight ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.04)" },
-        },
+        layout: { ...base.layout, fontFamily: "Inter Tight, system-ui, sans-serif" },
         crosshair: { mode: CrosshairMode.Normal },
-        rightPriceScale: { borderColor: isLight ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.1)" },
-        timeScale: { borderColor: isLight ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.1)", timeVisible: true, secondsVisible: false },
+        timeScale: { ...base.timeScale, timeVisible: true, secondsVisible: false },
       });
-      main.current = c.addSeries(CandlestickSeries, {
-        upColor: "#26a69a",
-        downColor: "#ef5350",
-        borderVisible: false,
-        wickUpColor: "#26a69a",
-        wickDownColor: "#ef5350",
-      });
+      main.current = c.addSeries(CandlestickSeries, { ...candleOptions(col), borderVisible: false });
       chart.current = c;
       const linesMap = lines.current;
+      const slotsMap = slots.current;
 
+      // Recolour everything, including indicator lines already on the chart.
       function updateTheme() {
-        const light = document.documentElement.getAttribute("data-theme") === "light";
-        c.applyOptions({
-          layout: {
-            background: { type: ColorType.Solid, color: light ? "#ffffff" : "#070b0a" },
-            textColor: light ? "#57605b" : "#9aa59f",
-            panes: { separatorColor: light ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.08)" },
-          },
-          grid: {
-            vertLines: { color: light ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.04)" },
-            horzLines: { color: light ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.04)" },
-          },
-          rightPriceScale: { borderColor: light ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.1)" },
-          timeScale: { borderColor: light ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.1)" },
-        });
+        const next = chartColors(isLightTheme());
+        c.applyOptions(layoutOptions(next));
+        main.current?.applyOptions(candleOptions(next));
+        for (const [label, s] of linesMap) s.applyOptions({ color: lineColor(next, slotsMap.get(label) ?? 0) });
       }
 
       window.addEventListener("edge:theme-changed", updateTheme);
@@ -111,6 +111,7 @@ const ChartView = forwardRef<ChartHandle, { candles: Candle[]; indicators: Indic
         chart.current = null;
         main.current = null;
         linesMap.clear();
+        slotsMap.clear();
         fitted.current = false;
       };
     }, []);
@@ -134,6 +135,7 @@ const ChartView = forwardRef<ChartHandle, { candles: Candle[]; indicators: Indic
         if (!wanted.has(label)) {
           c.removeSeries(s);
           lines.current.delete(label);
+          slots.current.delete(label);
         }
       }
       indicators.forEach((ind, idx) => {
@@ -143,7 +145,7 @@ const ChartView = forwardRef<ChartHandle, { candles: Candle[]; indicators: Indic
           s = c.addSeries(
             LineSeries,
             {
-              color: LINE_COLORS[idx % LINE_COLORS.length],
+              color: lineColor(chartColors(isLightTheme()), idx),
               lineWidth: 2,
               title: ind.label,
               priceLineVisible: false,
@@ -152,6 +154,7 @@ const ChartView = forwardRef<ChartHandle, { candles: Candle[]; indicators: Indic
             isRsi ? 1 : 0 // RSI in its own pane below the price
           );
           lines.current.set(ind.label, s);
+          slots.current.set(ind.label, idx);
         }
         s.setData(
           candles.flatMap((k, i) =>

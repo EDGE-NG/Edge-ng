@@ -175,7 +175,7 @@ function TwoStepContent() {
   if (setupError) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-12 sm:px-6">
-        <Link href="/" className="mb-8 flex items-center justify-center gap-2.5 outline-none">
+        <Link href="/" className="mb-8 flex items-center justify-center gap-2.5">
           <EdgeMark className="h-8 w-10" />
           <span className="text-xl font-bold tracking-tight text-ink">Edge</span>
         </Link>
@@ -192,7 +192,7 @@ function TwoStepContent() {
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="h-10 cursor-pointer rounded-xl bg-[#0f824e] px-4 text-xs font-semibold text-white transition hover:bg-[#0c6b40] dark:bg-accent dark:text-[#04110a]"
+              className="h-10 cursor-pointer rounded-xl bg-accent px-4 text-xs font-semibold text-on-accent transition hover:bg-accent-hover"
             >
               Try again
             </button>
@@ -205,7 +205,7 @@ function TwoStepContent() {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-12 sm:px-6">
       {/* Top branding: Edge mark + Edge text */}
-      <Link href="/" className="mb-8 flex items-center justify-center gap-2.5 outline-none">
+      <Link href="/" className="mb-8 flex items-center justify-center gap-2.5">
         <EdgeMark className="h-8 w-10" />
         <span className="text-xl font-bold tracking-tight text-ink">Edge</span>
       </Link>
@@ -253,7 +253,7 @@ function TwoStepContent() {
               <button
                 type="button"
                 onClick={handleCopyKey}
-                className="cursor-pointer text-xs font-semibold text-[#0f824e] transition hover:underline dark:text-accent sm:text-sm"
+                className="cursor-pointer text-xs font-semibold text-accent transition hover:underline sm:text-sm"
               >
                 {copiedKey ? "Copied!" : "Copy"}
               </button>
@@ -279,7 +279,7 @@ function TwoStepContent() {
               placeholder="6 digit code"
               aria-invalid={Boolean(error)}
               aria-describedby={error ? errorId : undefined}
-              className="mt-2 h-12 w-full rounded-xl border border-line bg-surface px-4 text-base font-medium text-ink shadow-xs outline-none transition placeholder:text-muted/60 focus:border-accent focus:ring-2 focus:ring-accent/20"
+              className="mt-2 h-12 w-full rounded-xl border border-input-line bg-surface px-4 text-base font-medium text-ink shadow-xs outline-none transition placeholder:text-placeholder focus:border-accent focus:ring-1 focus:ring-accent"
             />
 
             {error && <NoticeBanner id={errorId} tone="error" className="mt-3">{error}</NoticeBanner>}
@@ -287,7 +287,7 @@ function TwoStepContent() {
             <button
               type="submit"
               disabled={code.length !== 6 || busy}
-              className="mt-6 flex h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-[#0f824e] text-sm font-semibold text-white shadow-sm transition hover:bg-[#0c6b40] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-accent dark:text-[#04110a] dark:hover:brightness-110"
+              className="mt-6 flex h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-accent text-sm font-semibold text-on-accent shadow-sm transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {busy ? "Verifying…" : "Confirm and continue"}
             </button>
@@ -353,7 +353,7 @@ function TwoStepContent() {
             type="button"
             onClick={handleCompleteCodes}
             disabled={busy}
-            className="mt-6 flex h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-[#0f824e] text-sm font-semibold text-white shadow-sm transition hover:bg-[#0c6b40] disabled:opacity-50 dark:bg-accent dark:text-[#04110a] dark:hover:brightness-110"
+            className="mt-6 flex h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-accent text-sm font-semibold text-on-accent shadow-sm transition hover:bg-accent-hover disabled:opacity-50"
           >
             {busy ? "Saving…" : "I have saved my codes"}
           </button>

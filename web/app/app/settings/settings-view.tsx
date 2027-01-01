@@ -36,6 +36,7 @@ import {
 } from "./security-modals";
 import { toast } from "../../_components/toaster";
 import { applyTheme, readStoredTheme, type Theme } from "../../_components/theme-toggle";
+import { chooseTheme } from "@/lib/theme";
 import {
   fetchDeviceSessions,
   handleSessionExpired,
@@ -209,8 +210,8 @@ export default function SettingsView({
             const loadedTz = data.user.timezone || "UTC";
             const loadedMarkets = data.user.preferredMarkets || [];
             const loadedAvatar = data.user.avatarUrl || null;
-            // The browser choice wins. The saved profile theme only fills a gap.
-            const loadedTheme: Theme = readStoredTheme() ?? ((data.user.theme as Theme) || "dark");
+            // The browser choice wins. The saved profile theme only fills a gap (lib/theme.ts).
+            const loadedTheme: Theme = chooseTheme(readStoredTheme(), data.user.theme);
 
             setEmail(data.user.email || "");
             setIsGoogle(Boolean(data.user.isGoogle));
@@ -558,7 +559,7 @@ export default function SettingsView({
                             value={displayName}
                             onChange={(e) => setDisplayName(e.target.value)}
                             placeholder="Your name"
-                            className="mt-1.5 h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                            className="mt-1.5 h-10 w-full rounded-xl border border-input-line bg-surface px-3 text-sm text-ink placeholder:text-placeholder focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                           />
                         </div>
 
@@ -570,7 +571,7 @@ export default function SettingsView({
                             <button
                               type="button"
                               onClick={() => setShowChangeEmailModal(true)}
-                              className="cursor-pointer text-[11px] font-medium text-[#0f824e] hover:underline dark:text-accent"
+                              className="cursor-pointer text-[11px] font-medium text-accent hover:underline"
                             >
                               Change
                             </button>
@@ -686,7 +687,7 @@ export default function SettingsView({
                         <button
                           type="submit"
                           disabled={saving}
-                          className="h-9 cursor-pointer rounded-xl bg-[#0f824e] px-4 text-xs font-semibold text-white transition hover:bg-[#0c6b40] disabled:opacity-50 dark:bg-accent dark:text-[#04110a] dark:hover:brightness-110"
+                          className="h-9 cursor-pointer rounded-xl bg-accent px-4 text-xs font-semibold text-on-accent transition hover:bg-accent-hover disabled:opacity-50"
                         >
                           {saving ? "Saving…" : "Save changes"}
                         </button>
@@ -1107,7 +1108,7 @@ export default function SettingsView({
                       setShowSignOutOthersModal(false);
                     }
                   }}
-                  className="h-9 cursor-pointer rounded-xl bg-[#0f824e] px-4 text-xs font-semibold text-white transition hover:bg-[#0c6b40] disabled:opacity-50 dark:bg-accent dark:text-[#04110a] dark:hover:brightness-110"
+                  className="h-9 cursor-pointer rounded-xl bg-accent px-4 text-xs font-semibold text-on-accent transition hover:bg-accent-hover disabled:opacity-50"
                 >
                   {signingOutOthers
                     ? "Signing out…"
@@ -1218,7 +1219,7 @@ export default function SettingsView({
                 value={deleteConfirmation}
                 onChange={(e) => setDeleteConfirmation(e.target.value)}
                 placeholder="Type DELETE"
-                className="mt-3 w-full rounded-xl border border-line bg-panel px-3 py-2 font-mono text-xs text-ink focus:border-fail focus:outline-none"
+                className="mt-3 w-full rounded-xl border border-input-line bg-panel px-3 py-2 font-mono text-xs text-ink focus:border-fail focus:outline-none focus:ring-1 focus:ring-fail"
               />
 
               {deleteError && <div className="mt-2 text-xs text-fail">{deleteError}</div>}
@@ -1235,7 +1236,7 @@ export default function SettingsView({
                   type="button"
                   disabled={deleteConfirmation !== "DELETE" || deleting}
                   onClick={handleDeleteAccount}
-                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-fail px-4 text-xs font-semibold text-white transition hover:bg-fail/90 disabled:opacity-40"
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-fail px-4 text-xs font-semibold text-on-fail transition hover:bg-fail/90 disabled:opacity-40"
                 >
                   <IconTrash className="h-3.5 w-3.5" />
                   {deleting ? "Deleting…" : "Delete my account"}

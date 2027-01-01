@@ -137,7 +137,7 @@ export default function DashboardView() {
             <PeriodSwitch value={period} onChange={changePeriod} />
             <Link
               href="/checklist"
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-bg transition hover:brightness-110"
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-on-accent transition hover:bg-accent-hover"
             >
               <IconPlus className="h-4 w-4" />
               New checklist
@@ -439,7 +439,7 @@ function NextStep({ rules }: { rules: DashboardData["rules"] }) {
       <div className="mt-auto pt-5">
         <Link
           href={step.href}
-          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-bg transition hover:brightness-110"
+          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-on-accent transition hover:bg-accent-hover"
         >
           {step.cta}
           <IconArrowRight />

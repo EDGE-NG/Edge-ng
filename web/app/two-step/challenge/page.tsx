@@ -168,7 +168,7 @@ function TwoStepChallengeContent() {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-12 sm:px-6">
       {/* Top branding: Edge mark + Edge text */}
-      <Link href="/" className="mb-8 flex items-center justify-center gap-2.5 outline-none">
+      <Link href="/" className="mb-8 flex items-center justify-center gap-2.5">
         <EdgeMark className="h-8 w-10" />
         <span className="text-xl font-bold tracking-tight text-ink">Edge</span>
       </Link>
@@ -244,7 +244,7 @@ function TwoStepChallengeContent() {
                 spellCheck={false}
                 aria-invalid={Boolean(error)}
                 aria-describedby={error ? errorId : undefined}
-                className="h-12 w-full rounded-xl border border-line bg-surface px-4 text-center font-mono text-lg font-semibold tracking-wider text-ink shadow-xs outline-none transition placeholder:text-muted/50 focus:border-accent focus:ring-2 focus:ring-accent/20"
+                className="h-12 w-full rounded-xl border border-input-line bg-surface px-4 text-center font-mono text-lg font-semibold tracking-wider text-ink shadow-xs outline-none transition placeholder:text-placeholder focus:border-accent focus:ring-1 focus:ring-accent"
               />
             </div>
           )}
@@ -252,7 +252,7 @@ function TwoStepChallengeContent() {
           <button
             type="submit"
             disabled={(mode === "totp" ? !isTotpComplete : !isBackupReady) || busy}
-            className="mt-6 flex h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-[#0f824e] text-sm font-semibold text-white shadow-sm transition hover:bg-[#0c6b40] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-accent dark:text-[#04110a] dark:hover:brightness-110"
+            className="mt-6 flex h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-accent text-sm font-semibold text-on-accent shadow-sm transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busy ? "Verifying…" : "Verify and sign in"}
           </button>
@@ -263,7 +263,7 @@ function TwoStepChallengeContent() {
             <button
               type="button"
               onClick={() => switchMode("backup")}
-              className="cursor-pointer text-xs sm:text-sm font-medium text-[#0f824e] underline-offset-4 hover:underline dark:text-accent"
+              className="cursor-pointer text-xs sm:text-sm font-medium text-accent underline-offset-4 hover:underline"
             >
               Use a backup code
             </button>
@@ -271,7 +271,7 @@ function TwoStepChallengeContent() {
             <button
               type="button"
               onClick={() => switchMode("totp")}
-              className="cursor-pointer text-xs sm:text-sm font-medium text-[#0f824e] underline-offset-4 hover:underline dark:text-accent"
+              className="cursor-pointer text-xs sm:text-sm font-medium text-accent underline-offset-4 hover:underline"
             >
               Use authenticator app instead
             </button>
