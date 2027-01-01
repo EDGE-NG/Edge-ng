@@ -1,6 +1,8 @@
 import { useId, type ReactNode } from "react";
 import EdgeMark from "./edge-mark";
-import "./system-page.css";
+// One stylesheet for every system screen: bundled here, and linked by URL
+// (/system/system-page.css) from the maintenance page, which is plain HTML.
+import "../../public/system/system-page.css";
 
 export default function SystemPage({
   title,

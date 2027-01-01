@@ -10,6 +10,8 @@
   --system-accent-dim: #244a33;
   --system-error: #241210;
   --system-error-line: #5a2823;
+  --system-calm: #0c1f15;
+  --system-calm-line: #1c4a2e;
 
   position: relative;
   display: grid;
@@ -32,6 +34,8 @@ html[data-theme="light"] .system-page {
   --system-accent-dim: #b9dcc6;
   --system-error: #fdeeec;
   --system-error-line: #f2c3bd;
+  --system-calm: #e8f5ec;
+  --system-calm-line: #bfe3cb;
 }
 
 .system-page-logo {
@@ -109,6 +113,12 @@ html[data-theme="light"] .system-page .system-icon-light {
 .system-page-offline-icon {
   border-color: var(--system-outline);
   background: var(--system-raised);
+}
+
+/* maintenance is planned, so calm green rather than the error red */
+.system-page-maintenance-icon {
+  border-color: var(--system-calm-line);
+  background: var(--system-calm);
 }
 
 .system-page-status {
