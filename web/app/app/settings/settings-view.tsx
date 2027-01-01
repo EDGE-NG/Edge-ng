@@ -36,6 +36,7 @@ import {
 } from "./security-modals";
 import { toast } from "../../_components/toaster";
 import { applyTheme, readStoredTheme, type Theme } from "../../_components/theme-toggle";
+import { chooseTheme } from "@/lib/theme";
 import {
   fetchDeviceSessions,
   handleSessionExpired,
@@ -209,8 +210,8 @@ export default function SettingsView({
             const loadedTz = data.user.timezone || "UTC";
             const loadedMarkets = data.user.preferredMarkets || [];
             const loadedAvatar = data.user.avatarUrl || null;
-            // The browser choice wins. The saved profile theme only fills a gap.
-            const loadedTheme: Theme = readStoredTheme() ?? ((data.user.theme as Theme) || "dark");
+            // The browser choice wins. The saved profile theme only fills a gap (lib/theme.ts).
+            const loadedTheme: Theme = chooseTheme(readStoredTheme(), data.user.theme);
 
             setEmail(data.user.email || "");
             setIsGoogle(Boolean(data.user.isGoogle));
@@ -570,7 +571,7 @@ export default function SettingsView({
                             <button
                               type="button"
                               onClick={() => setShowChangeEmailModal(true)}
-                              className="cursor-pointer text-[11px] font-medium text-[#0f824e] hover:underline dark:text-accent"
+                              className="cursor-pointer text-[11px] font-medium text-accent hover:underline"
                             >
                               Change
                             </button>
@@ -686,7 +687,7 @@ export default function SettingsView({
                         <button
                           type="submit"
                           disabled={saving}
-                          className="h-9 cursor-pointer rounded-xl bg-[#0f824e] px-4 text-xs font-semibold text-white transition hover:bg-[#0c6b40] disabled:opacity-50 dark:bg-accent dark:text-[#04110a] dark:hover:brightness-110"
+                          className="h-9 cursor-pointer rounded-xl bg-accent px-4 text-xs font-semibold text-on-accent transition hover:bg-accent-hover disabled:opacity-50"
                         >
                           {saving ? "Saving…" : "Save changes"}
                         </button>
@@ -1107,7 +1108,7 @@ export default function SettingsView({
                       setShowSignOutOthersModal(false);
                     }
                   }}
-                  className="h-9 cursor-pointer rounded-xl bg-[#0f824e] px-4 text-xs font-semibold text-white transition hover:bg-[#0c6b40] disabled:opacity-50 dark:bg-accent dark:text-[#04110a] dark:hover:brightness-110"
+                  className="h-9 cursor-pointer rounded-xl bg-accent px-4 text-xs font-semibold text-on-accent transition hover:bg-accent-hover disabled:opacity-50"
                 >
                   {signingOutOthers
                     ? "Signing out…"

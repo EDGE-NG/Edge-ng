@@ -9,6 +9,9 @@
   --color-ink: #f4f6f5;
   --color-muted: #8c958f;
   --color-accent: #5ef088;
+  /* text on an accent fill, and the fill on hover (the solid green buttons) */
+  --color-on-accent: #04110a;
+  --color-accent-hover: #67ff96;
   --color-soft: #b6ffcd;
   --color-pass: #5be3a0;
   --color-fail: #ff7a8a;
@@ -41,6 +44,8 @@ html[data-theme="light"] {
   --color-ink: #101613;
   --color-muted: #57605b;
   --color-accent: #0d7a3f;
+  --color-on-accent: #ffffff;
+  --color-accent-hover: #0b6434;
   --color-soft: #0a5c2c;
   --color-pass: #0d8a55;
   --color-fail: #cf3b4e;
@@ -278,6 +283,8 @@ html[data-theme="light"] .logo-dark {
   --color-ink: #f4f6f5;
   --color-muted: #8c958f;
   --color-accent: #5ef088;
+  --color-on-accent: #04110a;
+  --color-accent-hover: #67ff96;
   --color-soft: #b6ffcd;
   --color-pass: #5be3a0;
   --color-fail: #ff7a8a;

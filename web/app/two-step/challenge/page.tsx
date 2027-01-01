@@ -252,7 +252,7 @@ function TwoStepChallengeContent() {
           <button
             type="submit"
             disabled={(mode === "totp" ? !isTotpComplete : !isBackupReady) || busy}
-            className="mt-6 flex h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-[#0f824e] text-sm font-semibold text-white shadow-sm transition hover:bg-[#0c6b40] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-accent dark:text-[#04110a] dark:hover:brightness-110"
+            className="mt-6 flex h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-accent text-sm font-semibold text-on-accent shadow-sm transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busy ? "Verifying…" : "Verify and sign in"}
           </button>
@@ -263,7 +263,7 @@ function TwoStepChallengeContent() {
             <button
               type="button"
               onClick={() => switchMode("backup")}
-              className="cursor-pointer text-xs sm:text-sm font-medium text-[#0f824e] underline-offset-4 hover:underline dark:text-accent"
+              className="cursor-pointer text-xs sm:text-sm font-medium text-accent underline-offset-4 hover:underline"
             >
               Use a backup code
             </button>
@@ -271,7 +271,7 @@ function TwoStepChallengeContent() {
             <button
               type="button"
               onClick={() => switchMode("totp")}
-              className="cursor-pointer text-xs sm:text-sm font-medium text-[#0f824e] underline-offset-4 hover:underline dark:text-accent"
+              className="cursor-pointer text-xs sm:text-sm font-medium text-accent underline-offset-4 hover:underline"
             >
               Use authenticator app instead
             </button>

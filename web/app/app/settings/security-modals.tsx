@@ -119,7 +119,7 @@ export function ConfirmItIsYouModal({
                 <button
                   type="button"
                   onClick={() => setShowPw((v) => !v)}
-                  className="absolute inset-y-0 right-2 my-auto h-7 cursor-pointer rounded-full px-2.5 text-xs font-medium text-[#0f824e] hover:underline dark:text-accent"
+                  className="absolute inset-y-0 right-2 my-auto h-7 cursor-pointer rounded-full px-2.5 text-xs font-medium text-accent hover:underline"
                   aria-label={showPw ? "Hide password" : "Show password"}
                 >
                   {showPw ? "Hide" : "Show"}
@@ -154,7 +154,7 @@ export function ConfirmItIsYouModal({
                   setCode("");
                   setError("");
                 }}
-                className="mt-2 cursor-pointer text-xs font-medium text-[#0f824e] hover:underline dark:text-accent"
+                className="mt-2 cursor-pointer text-xs font-medium text-accent hover:underline"
               >
                 {mode === "totp" ? "Use a backup code" : "Use authenticator app instead"}
               </button>
@@ -176,7 +176,7 @@ export function ConfirmItIsYouModal({
               <button
                 type="submit"
                 disabled={!password || busy}
-                className="h-9 cursor-pointer rounded-xl bg-[#0f824e] px-4 text-xs font-semibold text-white transition hover:bg-[#0c6b40] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-accent dark:text-[#04110a] dark:hover:brightness-110"
+                className="h-9 cursor-pointer rounded-xl bg-accent px-4 text-xs font-semibold text-on-accent transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {busy ? "Confirming…" : "Confirm"}
               </button>
@@ -293,7 +293,7 @@ export function ChangePasswordModal({
               <button
                 type="button"
                 onClick={() => setShowCurrent((v) => !v)}
-                className="absolute inset-y-0 right-2 my-auto h-7 cursor-pointer rounded-full px-2.5 text-xs font-medium text-[#0f824e] hover:underline dark:text-accent"
+                className="absolute inset-y-0 right-2 my-auto h-7 cursor-pointer rounded-full px-2.5 text-xs font-medium text-accent hover:underline"
                 aria-label={showCurrent ? "Hide current password" : "Show current password"}
               >
                 {showCurrent ? "Hide" : "Show"}
@@ -325,7 +325,7 @@ export function ChangePasswordModal({
               <button
                 type="button"
                 onClick={() => setShowNew((v) => !v)}
-                className="absolute inset-y-0 right-2 my-auto h-7 cursor-pointer rounded-full px-2.5 text-xs font-medium text-[#0f824e] hover:underline dark:text-accent"
+                className="absolute inset-y-0 right-2 my-auto h-7 cursor-pointer rounded-full px-2.5 text-xs font-medium text-accent hover:underline"
                 aria-label={showNew ? "Hide new password" : "Show new password"}
               >
                 {showNew ? "Hide" : "Show"}
@@ -385,7 +385,7 @@ export function ChangePasswordModal({
             <button
               type="submit"
               disabled={!currentPassword || newPassword.length < 12 || mismatch || !confirmPassword || busy}
-              className="h-9 cursor-pointer rounded-xl bg-[#0f824e] px-4 text-xs font-semibold text-white transition hover:bg-[#0c6b40] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-accent dark:text-[#04110a] dark:hover:brightness-110"
+              className="h-9 cursor-pointer rounded-xl bg-accent px-4 text-xs font-semibold text-on-accent transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {busy ? "Changing…" : "Change password"}
             </button>
@@ -622,7 +622,7 @@ export function ChangeEmailModal({
                   <button
                     type="button"
                     onClick={() => setShowPw((v) => !v)}
-                    className="absolute inset-y-0 right-2 my-auto h-7 cursor-pointer rounded-full px-2.5 text-xs font-medium text-[#0f824e] hover:underline dark:text-accent"
+                    className="absolute inset-y-0 right-2 my-auto h-7 cursor-pointer rounded-full px-2.5 text-xs font-medium text-accent hover:underline"
                     aria-label={showPw ? "Hide password" : "Show password"}
                   >
                     {showPw ? "Hide" : "Show"}
@@ -652,7 +652,7 @@ export function ChangeEmailModal({
                 <button
                   type="submit"
                   disabled={!newEmail.trim() || !currentPassword || busy}
-                  className="h-9 cursor-pointer rounded-xl bg-[#0f824e] px-4 text-xs font-semibold text-white transition hover:bg-[#0c6b40] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-accent dark:text-[#04110a] dark:hover:brightness-110"
+                  className="h-9 cursor-pointer rounded-xl bg-accent px-4 text-xs font-semibold text-on-accent transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {busy ? "Sending…" : "Send codes"}
                 </button>
@@ -760,7 +760,7 @@ export function ChangeEmailModal({
                 <button
                   type="submit"
                   disabled={oldCode.length !== 6 || (!newVerified && newCode.length !== 6) || busy}
-                  className="h-9 cursor-pointer rounded-xl bg-[#0f824e] px-4 text-xs font-semibold text-white transition hover:bg-[#0c6b40] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-accent dark:text-[#04110a] dark:hover:brightness-110"
+                  className="h-9 cursor-pointer rounded-xl bg-accent px-4 text-xs font-semibold text-on-accent transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {busy ? "Verifying…" : "Confirm email change"}
                 </button>
@@ -926,7 +926,7 @@ export function BackupCodesModal({
               type="button"
               onClick={handleRegenerate}
               disabled={busy}
-              className="h-9 cursor-pointer rounded-xl bg-[#0f824e] px-4 text-xs font-semibold text-white transition hover:bg-[#0c6b40] disabled:opacity-50 dark:bg-accent dark:text-[#04110a] dark:hover:brightness-110"
+              className="h-9 cursor-pointer rounded-xl bg-accent px-4 text-xs font-semibold text-on-accent transition hover:bg-accent-hover disabled:opacity-50"
             >
               {busy ? "Generating…" : "Generate new codes"}
             </button>
@@ -1019,14 +1019,14 @@ export function BackupCodesModal({
               <button
                 type="button"
                 onClick={() => setView("confirm-regenerate")}
-                className="cursor-pointer text-xs font-medium text-[#0f824e] hover:underline dark:text-accent"
+                className="cursor-pointer text-xs font-medium text-accent hover:underline"
               >
                 Generate new codes
               </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="h-9 cursor-pointer rounded-xl bg-[#0f824e] px-5 text-xs font-semibold text-white transition hover:bg-[#0c6b40] dark:bg-accent dark:text-[#04110a] dark:hover:brightness-110"
+                className="h-9 cursor-pointer rounded-xl bg-accent px-5 text-xs font-semibold text-on-accent transition hover:bg-accent-hover"
               >
                 Done
               </button>
@@ -1203,7 +1203,7 @@ export function ChangeAuthenticatorModal({
               <button
                 type="button"
                 onClick={handleCopyKey}
-                className="cursor-pointer text-xs font-medium text-[#0f824e] hover:underline dark:text-accent"
+                className="cursor-pointer text-xs font-medium text-accent hover:underline"
               >
                 {copied ? "Copied!" : "Copy"}
               </button>
@@ -1249,7 +1249,7 @@ export function ChangeAuthenticatorModal({
               <button
                 type="submit"
                 disabled={code.length !== 6 || busy}
-                className="h-9 cursor-pointer rounded-xl bg-[#0f824e] px-4 text-xs font-semibold text-white transition hover:bg-[#0c6b40] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-accent dark:text-[#04110a] dark:hover:brightness-110"
+                className="h-9 cursor-pointer rounded-xl bg-accent px-4 text-xs font-semibold text-on-accent transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {busy ? "Confirming…" : "Confirm"}
               </button>
