@@ -5,9 +5,13 @@
  * Phones: slides over the page (menu button / X). Desktop: sits beside the
  * page without the X button; users can collapse it to an icon-only mode
  * (remembered in localStorage) to save screen space while keeping all links accessible.
+ *
+ * Keyboard on phones (WCAG 2.2 AA: 2.1.1, 2.1.2, 2.4.3): the closed drawer is
+ * inert, so its links leave the tab order; opening it moves focus to the close
+ * button, Tab stays inside it, Escape closes it, and closing returns focus to ☰.
  */
 import Link from "next/link";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import EdgeMark from "./edge-mark";
 import {
   IconBell,
@@ -49,6 +53,7 @@ const PREFERENCES_NAV: NavItem[] = [
   { key: "settings", href: "/app/settings", label: "Settings", Icon: IconGear },
 ];
 
+const SIDEBAR_ID = "edge-sidebar";
 const COLLAPSED_KEY = "edge-sidebar-collapsed";
 const AVATAR_KEY = "edge-user-avatar";
 const PROFILE_KEY = "edge-user-profile";
@@ -72,6 +77,30 @@ function getCollapsedSnapshot() {
 
 function getCollapsedServerSnapshot() {
   return false;
+}
+
+/** Below Tailwind's md breakpoint the sidebar is a drawer over the page. */
+const PHONE_QUERY = "(max-width: 767.98px)";
+
+function subscribePhone(cb: () => void) {
+  const mq = window.matchMedia(PHONE_QUERY);
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+}
+
+function getPhoneSnapshot() {
+  return window.matchMedia(PHONE_QUERY).matches;
+}
+
+function getPhoneServerSnapshot() {
+  return false;
+}
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function focusables(box: HTMLElement): HTMLElement[] {
+  return [...box.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.tabIndex >= 0 && el.getClientRects().length > 0);
 }
 
 /**
@@ -103,7 +132,10 @@ export function MenuButton({ open, onOpen }: { open: boolean | null; onOpen: () 
       className="icon-btn shrink-0 border-transparent md:hidden"
       onClick={onOpen}
       aria-label="Open menu"
+      aria-controls={SIDEBAR_ID}
+      aria-expanded={false}
       title="Open menu"
+      data-edge-menu-button=""
     >
       <IconMenu />
     </button>
@@ -122,7 +154,55 @@ interface Props {
 
 export default function Sidebar(p: Props) {
   const collapsed = useSyncExternalStore(subscribeCollapsed, getCollapsedSnapshot, getCollapsedServerSnapshot);
+  const isPhone = useSyncExternalStore(subscribePhone, getPhoneSnapshot, getPhoneServerSnapshot);
   const [profileOverride, setProfileOverride] = useState<{ displayName?: string; avatarUrl?: string | null } | null>(null);
+  const asideRef = useRef<HTMLElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const drawerOpen = isPhone && p.open === true;
+  const wasOpen = useRef(false);
+  const { onClose } = p;
+
+  // Phone drawer: focus in on open, back to ☰ on close.
+  useEffect(() => {
+    if (drawerOpen) {
+      closeRef.current?.focus();
+    } else if (wasOpen.current) {
+      // ☰ renders again once the drawer is closed
+      requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-edge-menu-button]")?.focus());
+    }
+    wasOpen.current = drawerOpen;
+  }, [drawerOpen]);
+
+  // Phone drawer: Escape closes it, Tab and Shift+Tab stay inside it.
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      const box = asideRef.current;
+      if (e.key !== "Tab" || !box) return;
+      const items = focusables(box);
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (!box.contains(active)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && active === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [drawerOpen, onClose]);
 
   useEffect(() => {
     function handleProfileUpdate(e: Event) {
@@ -210,6 +290,10 @@ export default function Sidebar(p: Props) {
       />
       {/* phones: slides over the page; desktop: sits beside it and collapses to icon-only mode */}
       <aside
+        id={SIDEBAR_ID}
+        ref={asideRef}
+        // closed phone drawer: off screen, so out of the tab order and the accessibility tree too
+        inert={isPhone && p.open !== true}
         className={`fixed inset-y-0 left-0 z-50 flex shrink-0 flex-col border-r border-line bg-surface transition-[width,transform] duration-200 ease-in-out md:relative md:z-auto md:translate-x-0 ${
           collapsed ? "w-[260px] md:w-[68px]" : "w-[260px]"
         } ${
@@ -267,6 +351,7 @@ export default function Sidebar(p: Props) {
 
           {/* Mobile close button: only on small screens */}
           <button
+            ref={closeRef}
             type="button"
             className="icon-btn border-transparent md:hidden text-muted hover:text-ink"
             onClick={p.onClose}
