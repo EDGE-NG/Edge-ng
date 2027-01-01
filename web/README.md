@@ -96,6 +96,23 @@ It prints a local API URL, anon key, service role key and database URL to put in
 
 Run from the repo root: `npm run dev:web`.
 
+## Colour contrast check (WCAG 2.2 AA)
+
+`lib/contrast.test.ts` reads the colour tokens in `app/globals.css` (dark, light, and the `.theme-dark` sign-in scene) and the chart colours in `lib/chart-colors.ts`. It fails if a listed pairing drops below WCAG 2.2 AA: 4.5:1 for text, and 3:1 for icons, chart lines, field borders and focus rings. It runs with `npm test`. To run only this check, from the repo root:
+
+```
+npm test -w web -- contrast
+```
+
+- **Changing a colour token:** run the check.
+- **New text or background pairing:** add it to `PAIRS` in the test.
+- **Colours:** use the theme tokens (`text-on-accent`, `text-on-fail`, `border-input-line`, `placeholder:text-placeholder`), not fixed hex values. A fixed colour isn't checked, and it usually fails in one of the two themes.
+
+The check covers colour only. By hand, also check:
+
+- **Keyboard:** Tab through the page in both themes, and check that every control shows a focus ring.
+- **Results:** Pass, Fail and Inconclusive always show an icon and words, never colour alone.
+
 ## Continue with Google
 
 The sign-in and sign-up pages have a **Continue with Google** button (PRD F1), handled by Supabase Auth:

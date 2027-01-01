@@ -507,7 +507,7 @@ export default function JournalView() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search trades"
-                  className="w-full pl-3 pr-3 py-1.5 rounded-lg border border-line bg-surface/50 text-xs text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                  className="w-full pl-3 pr-3 py-1.5 rounded-lg border border-input-line bg-surface/50 text-xs text-ink placeholder:text-placeholder focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                 />
               </div>
 
@@ -602,7 +602,7 @@ export default function JournalView() {
                             type="date"
                             value={customFrom}
                             onChange={(e) => setCustomFrom(e.target.value)}
-                            className="flex-1 pl-3 py-1.5 rounded-lg border border-line bg-surface/50 text-xs text-ink focus:border-accent focus:outline-none"
+                            className="flex-1 pl-3 py-1.5 rounded-lg border border-input-line bg-surface/50 text-xs text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                           />
                           <label htmlFor="custom-to" className="sr-only">To date</label>
                           <input
@@ -610,7 +610,7 @@ export default function JournalView() {
                             type="date"
                             value={customTo}
                             onChange={(e) => setCustomTo(e.target.value)}
-                            className="flex-1 pl-3 py-1.5 rounded-lg border border-line bg-surface/50 text-xs text-ink focus:border-accent focus:outline-none"
+                            className="flex-1 pl-3 py-1.5 rounded-lg border border-input-line bg-surface/50 text-xs text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                           />
                         </div>
                       </div>
@@ -955,7 +955,7 @@ export default function JournalView() {
                                 }))
                               }
                               placeholder="Write observations about market context, emotions, or setup quality..."
-                              className="w-full rounded-md border border-line bg-surface px-3 py-2 text-xs text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                              className="w-full rounded-md border border-input-line bg-surface px-3 py-2 text-xs text-ink placeholder:text-placeholder focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                             />
                           </div>
 
@@ -973,7 +973,7 @@ export default function JournalView() {
                                 }))
                               }
                               placeholder="What will you repeat or avoid next time?"
-                              className="w-full rounded-md border border-line bg-surface px-3 py-2 text-xs text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                              className="w-full rounded-md border border-input-line bg-surface px-3 py-2 text-xs text-ink placeholder:text-placeholder focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                             />
                           </div>
 
@@ -1039,7 +1039,7 @@ export default function JournalView() {
                     onClick={() => setExportFormat("csv")}
                     className={`flex-1 py-2.5 rounded-lg border border-line text-xs font-medium transition ${
                       exportFormat === "csv"
-                        ? "bg-accent text-[#021a0c]"
+                        ? "bg-accent text-on-accent"
                         : "bg-surface/50 text-muted hover:border-accent/60"
                     }`}
                   >
@@ -1099,7 +1099,7 @@ export default function JournalView() {
                   type="button"
                   onClick={() => handleExport()}
                   disabled={exportBusy}
-                  className="flex-1 py-2.5 rounded-lg bg-accent text-[#021a0c] text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-accent/90 transition"
+                  className="flex-1 py-2.5 rounded-lg bg-accent text-on-accent text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-accent-hover transition"
                 >
                   {exportBusy ? "Exporting…" : "Export"}
                 </button>

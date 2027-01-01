@@ -706,7 +706,7 @@ export default function AlertsView() {
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
-                              {!e.readAt && <span className="rounded-full bg-accent px-1.5 text-[10px] font-bold text-black">NEW</span>}
+                              {!e.readAt && <span className="rounded-full bg-accent px-1.5 text-[10px] font-bold text-on-accent">NEW</span>}
                               <span className="text-base font-medium text-ink">{e.label}</span>
                               <span className="rounded bg-track px-1.5 py-0.5 text-xs text-muted">{e.timeframe}</span>
                               <span className="flex items-center gap-1 text-xs font-medium text-pass">

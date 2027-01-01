@@ -168,7 +168,7 @@ function TwoStepChallengeContent() {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-12 sm:px-6">
       {/* Top branding: Edge mark + Edge text */}
-      <Link href="/" className="mb-8 flex items-center justify-center gap-2.5 outline-none">
+      <Link href="/" className="mb-8 flex items-center justify-center gap-2.5">
         <EdgeMark className="h-8 w-10" />
         <span className="text-xl font-bold tracking-tight text-ink">Edge</span>
       </Link>
@@ -244,7 +244,7 @@ function TwoStepChallengeContent() {
                 spellCheck={false}
                 aria-invalid={Boolean(error)}
                 aria-describedby={error ? errorId : undefined}
-                className="h-12 w-full rounded-xl border border-line bg-surface px-4 text-center font-mono text-lg font-semibold tracking-wider text-ink shadow-xs outline-none transition placeholder:text-muted/50 focus:border-accent focus:ring-2 focus:ring-accent/20"
+                className="h-12 w-full rounded-xl border border-input-line bg-surface px-4 text-center font-mono text-lg font-semibold tracking-wider text-ink shadow-xs outline-none transition placeholder:text-placeholder focus:border-accent focus:ring-1 focus:ring-accent"
               />
             </div>
           )}

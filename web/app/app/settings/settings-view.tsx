@@ -559,7 +559,7 @@ export default function SettingsView({
                             value={displayName}
                             onChange={(e) => setDisplayName(e.target.value)}
                             placeholder="Your name"
-                            className="mt-1.5 h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                            className="mt-1.5 h-10 w-full rounded-xl border border-input-line bg-surface px-3 text-sm text-ink placeholder:text-placeholder focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                           />
                         </div>
 
@@ -1219,7 +1219,7 @@ export default function SettingsView({
                 value={deleteConfirmation}
                 onChange={(e) => setDeleteConfirmation(e.target.value)}
                 placeholder="Type DELETE"
-                className="mt-3 w-full rounded-xl border border-line bg-panel px-3 py-2 font-mono text-xs text-ink focus:border-fail focus:outline-none"
+                className="mt-3 w-full rounded-xl border border-input-line bg-panel px-3 py-2 font-mono text-xs text-ink focus:border-fail focus:outline-none focus:ring-1 focus:ring-fail"
               />
 
               {deleteError && <div className="mt-2 text-xs text-fail">{deleteError}</div>}
@@ -1236,7 +1236,7 @@ export default function SettingsView({
                   type="button"
                   disabled={deleteConfirmation !== "DELETE" || deleting}
                   onClick={handleDeleteAccount}
-                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-fail px-4 text-xs font-semibold text-white transition hover:bg-fail/90 disabled:opacity-40"
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-fail px-4 text-xs font-semibold text-on-fail transition hover:bg-fail/90 disabled:opacity-40"
                 >
                   <IconTrash className="h-3.5 w-3.5" />
                   {deleting ? "Deleting…" : "Delete my account"}

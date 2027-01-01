@@ -114,7 +114,7 @@ export function ConfirmItIsYouModal({
                     setError("");
                   }}
                   placeholder="Your password"
-                  className="h-11 w-full rounded-xl border border-line bg-surface px-3.5 pr-16 text-sm text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                  className="h-11 w-full rounded-xl border border-input-line bg-surface px-3.5 pr-16 text-sm text-ink placeholder:text-placeholder focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                 />
                 <button
                   type="button"
@@ -145,7 +145,7 @@ export function ConfirmItIsYouModal({
                   setError("");
                 }}
                 placeholder={mode === "totp" ? "Enter the code" : "XXXX-XXXX"}
-                className="mt-1.5 h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-sm text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-xl border border-input-line bg-surface px-3.5 text-sm text-ink placeholder:text-placeholder focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
               />
               <button
                 type="button"
@@ -288,7 +288,7 @@ export function ChangePasswordModal({
                   setError("");
                 }}
                 placeholder="Your current password"
-                className="h-11 w-full rounded-xl border border-line bg-surface px-3.5 pr-16 text-sm text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                className="h-11 w-full rounded-xl border border-input-line bg-surface px-3.5 pr-16 text-sm text-ink placeholder:text-placeholder focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
               />
               <button
                 type="button"
@@ -320,7 +320,7 @@ export function ChangePasswordModal({
                 }}
                 placeholder="Create a new password"
                 aria-invalid={tooShort}
-                className="h-11 w-full rounded-xl border border-line bg-surface px-3.5 pr-16 text-sm text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                className="h-11 w-full rounded-xl border border-input-line bg-surface px-3.5 pr-16 text-sm text-ink placeholder:text-placeholder focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
               />
               <button
                 type="button"
@@ -354,7 +354,7 @@ export function ChangePasswordModal({
               placeholder="Repeat the new password"
               aria-invalid={mismatch}
               aria-describedby={mismatch ? "cp-confirm-err" : undefined}
-              className="mt-1.5 h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-sm text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
+              className="mt-1.5 h-11 w-full rounded-xl border border-input-line bg-surface px-3.5 text-sm text-ink placeholder:text-placeholder focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
             />
             {mismatch && (
               <p id="cp-confirm-err" className="mt-1.5 text-xs text-fail">
@@ -597,7 +597,7 @@ export function ChangeEmailModal({
                     setError("");
                   }}
                   placeholder="new@example.com"
-                  className="mt-1.5 h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-sm text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                  className="mt-1.5 h-11 w-full rounded-xl border border-input-line bg-surface px-3.5 text-sm text-ink placeholder:text-placeholder focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                 />
               </div>
 
@@ -617,7 +617,7 @@ export function ChangeEmailModal({
                       setError("");
                     }}
                     placeholder="Your current password"
-                    className="h-11 w-full rounded-xl border border-line bg-surface px-3.5 pr-16 text-sm text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                    className="h-11 w-full rounded-xl border border-input-line bg-surface px-3.5 pr-16 text-sm text-ink placeholder:text-placeholder focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                   />
                   <button
                     type="button"
@@ -679,7 +679,7 @@ export function ChangeEmailModal({
                   setError("");
                 }}
                 placeholder="6-digit code"
-                className="mt-1.5 h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-center font-mono text-base font-semibold tracking-widest text-ink placeholder:font-sans placeholder:tracking-normal placeholder:font-normal placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-xl border border-input-line bg-surface px-3.5 text-center font-mono text-base font-semibold tracking-widest text-ink placeholder:font-sans placeholder:tracking-normal placeholder:font-normal placeholder:text-placeholder focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
               />
             </div>
 
@@ -709,7 +709,7 @@ export function ChangeEmailModal({
                   setError("");
                 }}
                 placeholder="6-digit code"
-                className="mt-1.5 h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-center font-mono text-base font-semibold tracking-widest text-ink placeholder:font-sans placeholder:tracking-normal placeholder:font-normal placeholder:text-muted/60 focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-1.5 h-11 w-full rounded-xl border border-input-line bg-surface px-3.5 text-center font-mono text-base font-semibold tracking-widest text-ink placeholder:font-sans placeholder:tracking-normal placeholder:font-normal placeholder:text-placeholder focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
               />
             </div>
 
@@ -1227,7 +1227,7 @@ export function ChangeAuthenticatorModal({
                   setError("");
                 }}
                 placeholder="Enter the code"
-                className="mt-1.5 h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-sm text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-xl border border-input-line bg-surface px-3.5 text-sm text-ink placeholder:text-placeholder focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
               />
             </div>
 

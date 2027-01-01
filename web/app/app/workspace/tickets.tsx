@@ -47,8 +47,8 @@ export function PlatformTicket(props: TicketProps & { platform: string }) {
 
 /* ------------------------------------------------------------ shared UI --- */
 
-const BUY = "bg-accent text-[var(--color-btn-main-fg)]";
-const SELL = "bg-fail text-white";
+const BUY = "bg-accent text-on-accent";
+const SELL = "bg-fail text-on-fail";
 const label = "text-xs text-ink/70";
 const box = "input h-10 w-full py-0 text-sm tabular-nums";
 
