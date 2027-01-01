@@ -192,7 +192,7 @@ function TwoStepContent() {
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="h-10 cursor-pointer rounded-xl bg-[#0f824e] px-4 text-xs font-semibold text-white transition hover:bg-[#0c6b40] dark:bg-accent dark:text-[#04110a]"
+              className="h-10 cursor-pointer rounded-xl bg-accent px-4 text-xs font-semibold text-on-accent transition hover:bg-accent-hover"
             >
               Try again
             </button>
@@ -253,7 +253,7 @@ function TwoStepContent() {
               <button
                 type="button"
                 onClick={handleCopyKey}
-                className="cursor-pointer text-xs font-semibold text-[#0f824e] transition hover:underline dark:text-accent sm:text-sm"
+                className="cursor-pointer text-xs font-semibold text-accent transition hover:underline sm:text-sm"
               >
                 {copiedKey ? "Copied!" : "Copy"}
               </button>
@@ -287,7 +287,7 @@ function TwoStepContent() {
             <button
               type="submit"
               disabled={code.length !== 6 || busy}
-              className="mt-6 flex h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-[#0f824e] text-sm font-semibold text-white shadow-sm transition hover:bg-[#0c6b40] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-accent dark:text-[#04110a] dark:hover:brightness-110"
+              className="mt-6 flex h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-accent text-sm font-semibold text-on-accent shadow-sm transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {busy ? "Verifying…" : "Confirm and continue"}
             </button>
@@ -353,7 +353,7 @@ function TwoStepContent() {
             type="button"
             onClick={handleCompleteCodes}
             disabled={busy}
-            className="mt-6 flex h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-[#0f824e] text-sm font-semibold text-white shadow-sm transition hover:bg-[#0c6b40] disabled:opacity-50 dark:bg-accent dark:text-[#04110a] dark:hover:brightness-110"
+            className="mt-6 flex h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-accent text-sm font-semibold text-on-accent shadow-sm transition hover:bg-accent-hover disabled:opacity-50"
           >
             {busy ? "Saving…" : "I have saved my codes"}
           </button>
