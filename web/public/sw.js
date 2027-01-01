@@ -17,8 +17,10 @@ self.addEventListener("push", (event) => {
       body: data.body || "",
       tag: data.tag || undefined,
       renotify: Boolean(data.tag),
-      icon: "/icon.svg",
-      badge: "/icon.svg",
+      // PNGs: Android shows an SVG notification icon as a grey box. The badge
+      // is white on transparent because Android uses only its shape.
+      icon: "/icons/icon-192.png",
+      badge: "/icons/badge-96.png",
       data: { url: typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/app/alerts" },
     })
   );
