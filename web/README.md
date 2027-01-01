@@ -74,6 +74,8 @@ ALERTS_MAX_MONITORS=
 APP_URL=
 ```
 
+Set `APP_URL` to the site's address, with `https://` (today `https://edge-ng.vercel.app`). Links in emails and notifications, the page `metadataBase`, `/robots.txt` and `/sitemap.xml` all use it, so change it when the domain changes. Without it, Vercel's production address is used. The crawl rules are in `lib/crawl.ts`.
+
 Keep `BILLING_PREVIEW` blank on the live site. Set it to `1` in a test deployment to show the sample Plans and Billing screens. Local development shows the preview automatically.
 
 Set `CONNECTIONS_PREVIEW` to `1` to show the Connections tab and enable its preview link at `/app/settings?tab=connections`. Keep it blank on the live site.

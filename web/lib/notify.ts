@@ -8,6 +8,7 @@
  */
 // web-push 4 is an ES module with named exports only (no default export)
 import * as webpush from "web-push";
+import { appUrl } from "./app-url";
 import { db, json, now } from "./db";
 import { adminClient } from "./supabase";
 
@@ -39,14 +40,8 @@ export function vapidPublicKey(): string | null {
   return process.env.VAPID_PUBLIC_KEY || null;
 }
 
-/** Absolute app URL for links in emails and notifications. */
-export function appUrl(path = ""): string {
-  const base =
-    process.env.APP_URL ||
-    (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "") ||
-    "http://localhost:3000";
-  return base.replace(/\/$/, "") + path;
-}
+/** Absolute app URL for links in emails and notifications (lib/app-url.ts). */
+export { appUrl };
 
 export async function alertPrefs(userId: string): Promise<AlertPrefs> {
   const p = await db.one<{ settings: unknown }>("SELECT settings FROM profiles WHERE user_id = ?", userId);
