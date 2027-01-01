@@ -46,6 +46,10 @@ jobs:
           cache: npm
       - name: Install (also builds shared/)
         run: npm ci
+      # Rebuilds the landing page from web/content/homepage.html and fails if
+      # the committed web/app/homepage.css or homepage.body.html differ (#120).
+      - name: Homepage matches its design source
+        run: npm run homepage:check -w @edge/web
       - name: Lint
         run: npm run lint -w @edge/web
       # The job name above stays the same on purpose: branch protection

@@ -18,7 +18,8 @@ Next.js 16 (App Router) + Tailwind CSS. Built by Daniel and Mayokun. See the roo
 | `lib/supabase.ts` | Supabase Auth (sign-in cookies) and Storage (private files) |
 | `lib/` (other files) | Checklist building, evidence, AI providers, market data, workspace and gate logic |
 | `proxy.ts` | Refreshes the Supabase session and sends signed-out visitors to `/login` |
-| `scripts/build-homepage.mjs` | Rebuilds the landing page from `content/homepage.html` (`npm run homepage -w @edge/web`) |
+| `scripts/build-homepage.mjs` | Rebuilds the landing page from `content/homepage.html` (`npm run homepage -w @edge/web`). Its outputs `app/homepage.css` and `app/homepage.body.html` are committed; never edit them by hand |
+| `scripts/check-homepage.mjs` | CI check: rebuilds the landing page and fails if the committed outputs differ (`npm run homepage:check -w @edge/web`) |
 
 ## Where data lives
 

@@ -12,6 +12,7 @@
     "start": "next start",
     "lint": "eslint",
     "homepage": "node scripts/build-homepage.mjs",
+    "homepage:check": "node scripts/check-homepage.mjs",
     "test": "vitest run",
     "eval:plan": "vitest run --config vitest.evals.config.mts evals/plan-to-checklist",
     "eval:charts": "vitest run --config vitest.evals.config.mts evals/chart-reading",
