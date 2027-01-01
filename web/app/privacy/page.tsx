@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Privacy Policy – Edge" };
  */
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" updated="23 November 2026">
+    <LegalPage title="Privacy Policy" updated="1 January 2027">
       <p>
         Edge helps you follow your own trading plan. To do that it stores your plan, your example charts and your
         pre-trade decisions. This page explains what we collect, why, who helps us process it, and the choices you
@@ -20,6 +20,11 @@ export default function PrivacyPage() {
 
       <Section title="1. What we collect">
         <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <strong>Early-access list:</strong> if you join the list on our home page, your email address, when you
+            joined, and where you came from if the link you followed said (a short tag such as &quot;x&quot; or
+            &quot;instagram&quot;). You don&apos;t need an account for this.
+          </li>
           <li>
             <strong>Account details:</strong> your name, email address, password (stored only as a secure hash by our
             sign-in provider), time zone, preferred markets, theme and, if you add one, a profile photo. If you
@@ -57,6 +62,10 @@ export default function PrivacyPage() {
         <ul className="list-disc space-y-2 pl-5">
           <li>To run Edge for you: build your checklist, check charts against it, and keep your journal.</li>
           <li>To send the alerts and emails you ask for.</li>
+          <li>
+            If you joined the early-access list: only to email you about Edge&apos;s early access, and to see which
+            links bring people to Edge.
+          </li>
           <li>To keep Edge secure, prevent abuse, and fix problems.</li>
           <li>To keep a record of each decision exactly as it was made, so your journal is accurate.</li>
         </ul>
@@ -115,6 +124,10 @@ export default function PrivacyPage() {
           an account was deleted (its email address and the date) for up to 24 months, for security and to handle
           disputes.
         </p>
+        <p>
+          We keep an early-access email until you sign up for Edge with the same address. Within a day of you
+          confirming your account, we delete it from the list. To be removed sooner, see below.
+        </p>
       </Section>
 
       <Section title="6. Your choices">
@@ -132,6 +145,13 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Turn off alerts, notifications or emails</strong> at any time on the Alerts page.
+          </li>
+          <li>
+            <strong>Leave the early-access list:</strong> email{" "}
+            <a href={`mailto:${LEGAL.contactEmail}?subject=Remove%20me%20from%20the%20early-access%20list`}>
+              {LEGAL.contactEmail}
+            </a>{" "}
+            from the address on the list, and we&apos;ll delete it.
           </li>
           <li>
             For anything else, email <a href={`mailto:${LEGAL.contactEmail}`}>{LEGAL.contactEmail}</a>.
