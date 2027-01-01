@@ -137,6 +137,13 @@ Each chart check saves a PNG in the `frames` bucket. To keep storage small, the 
 
 The same daily job deletes `audit_log` rows older than **24 months** (`lib/audit-retention.ts`, migration `0006_audit_log_retention.sql`), as the Privacy Policy says. The log stays append-only: the database only lets `purge_old_audit_log()` delete rows past 24 months. The job's reply includes `auditRowsDeleted`.
 
+## Early-access waitlist
+
+The landing page form stores an email, an optional source tag and the date in `public.waitlist` (`lib/waitlist.ts`, migration `0009_waitlist.sql`). As the Privacy Policy says, an email stays on the list **until that person signs up**:
+
+- **After sign-up (automatic):** the same daily job (`lib/waitlist-cleanup.ts`) reads the accounts from Supabase Auth and deletes the list emails that belong to a confirmed account. The job's reply includes `waitlistRemoved`. `null` means the step failed; check the Vercel logs for `[account/purge] waitlist cleanup failed`.
+- **On request (by hand):** someone asks at edgengglobal@gmail.com to be removed, ideally from the address on the list. In Supabase, open Table Editor → `waitlist`, find the email and delete the row. Reply to say it's done.
+
 ## Checklist alerts
 
 The trader picks markets (e.g. Gold, Nasdaq 100) for Edge to watch with an approved checklist (`/app/alerts`). On each new candle the server checks the checklist's hard-gate chart rules from its own price data, with the same rule check as the workspace (`lib/alerts.ts`). When they all pass, Edge stores an alert and sends a browser/phone notification and an email. An alert is not an approval: the trader checks the trade in the workspace and the gate decides. Tables: `supabase/migrations/0003_checklist_alerts.sql`.
